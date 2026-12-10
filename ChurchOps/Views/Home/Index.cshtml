@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Welcome";
+    ViewData["OgTitle"] = "The Blood of Jesus Family Church";
+    ViewData["MetaDescription"] = "The Blood of Jesus Family Church. Become a member online in a few minutes, and choose the ministries you would like to join.";
+    ViewData["CanonicalUrl"] = SiteOptions.Value.BaseUrl + "/";
+}
+
+<section class="church-hero">
+    <div class="container church-hero-inner">
+        <div class="church-hero-text">
+            <p class="church-kicker">Welcome home</p>
+            <h1>The Blood of Jesus <span>Family Church</span></h1>
+            <p class="church-lead">A family of believers. If you worship with us, register as a member so the church can know you, care for you and connect you with a ministry.</p>
+            <div class="church-hero-actions">
+                <a href="/register" class="btn btn--gold btn--lg">Become a member @Html.Icon("arrow")</a>
+                <a href="/portal/login" class="btn btn--outline-light btn--lg">Leaders sign in</a>
+            </div>
+        </div>
+        <img class="church-hero-crest" src="~/images/brand/church-logo.png" alt="The Blood of Jesus Family Church crest" width="512" height="512" fetchpriority="high" />
+    </div>
+</section>
+
+<section class="section">
+    <div class="container church-steps">
+        <h2 class="church-h2">Becoming a member takes three steps</h2>
+        <ol class="church-step-list">
+            <li><span>1</span><h3>Fill in the form</h3><p>Your details, your family, and the ministries you would like to be part of. It takes about five minutes on your phone.</p></li>
+            <li><span>2</span><h3>The church reviews it</h3><p>A leader checks your registration so nobody is captured twice, then welcomes you as a member.</p></li>
+            <li><span>3</span><h3>Get connected</h3><p>The ministry leaders you chose will know you joined and can reach out to you.</p></li>
+        </ol>
+        <p class="church-privacy-note">@Html.Icon("shield") <span>Your information is private. It is used only by church leaders for membership and pastoral care, under the <a href="/privacy">privacy notice</a>.</span></p>
+    </div>
+</section>

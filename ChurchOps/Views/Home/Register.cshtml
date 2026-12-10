@@ -1,0 +1,104 @@
+@{
+    ViewData["Title"] = "Become a member";
+    ViewData["MetaDescription"] = "Register as a member of The Blood of Jesus Family Church online. Add your family and choose the ministries you would like to join.";
+    ViewData["CanonicalUrl"] = SiteOptions.Value.BaseUrl + "/register";
+    var demo = string.IsNullOrWhiteSpace(SiteOptions.Value.ApiUrl);
+}
+
+<section class="church-page-head">
+    <div class="container"><p class="church-kicker">Membership</p><h1>Become a member</h1><p class="church-lead church-lead--dark">About five minutes. A church leader reviews every registration before it becomes a member record.</p></div>
+</section>
+
+<section class="section section--tight">
+    <div class="container reg-wrap">
+        @if (demo)
+        {
+            <div class="alert alert--info reg-demo">@Html.Icon("info") <span><b>Demonstration.</b> The church backend is not connected yet, so this form saves into a sample workspace in your browser only. Please do not enter real personal details here.</span></div>
+        }
+        <ol class="reg-progress" aria-label="Steps">
+            <li class="now" data-p="1"><span>1</span>About you</li>
+            <li data-p="2"><span>2</span>Family</li>
+            <li data-p="3"><span>3</span>Studies &amp; work</li>
+            <li data-p="4"><span>4</span>Ministries</li>
+            <li data-p="5"><span>5</span>Confirm</li>
+        </ol>
+
+        <form id="reg-form" class="reg-card" novalidate>
+            <p class="reg-error alert alert--error" role="alert" hidden></p>
+            <div class="hp-field" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+
+            <fieldset class="reg-step" data-step="1">
+                <legend>About you</legend>
+                <div class="form-grid">
+                    <div class="form-group"><label for="r-first">First name *</label><input id="r-first" name="FirstName" class="form-control" autocomplete="given-name" required maxlength="60" /></div>
+                    <div class="form-group"><label for="r-sur">Surname *</label><input id="r-sur" name="Surname" class="form-control" autocomplete="family-name" required maxlength="60" /></div>
+                    <div class="form-group"><label for="r-pref">Name you like to be called</label><input id="r-pref" name="PreferredName" class="form-control" maxlength="60" /></div>
+                    <div class="form-group"><label for="r-dob">Date of birth *</label><input id="r-dob" name="DOB" type="date" class="form-control" autocomplete="bday" required /></div>
+                    <div class="form-group"><label for="r-gender">Gender *</label><select id="r-gender" name="Gender" class="form-control" required data-list="genders"><option value="">Choose…</option></select></div>
+                    <div class="form-group"><label for="r-phone">Cellphone</label><input id="r-phone" name="Phone" type="tel" class="form-control" autocomplete="tel" inputmode="tel" placeholder="e.g. 072 123 4567" /></div>
+                    <div class="form-group"><label for="r-email">Email</label><input id="r-email" name="Email" type="email" class="form-control" autocomplete="email" /></div>
+                    <div class="form-group full"><label for="r-addr">Home address</label><textarea id="r-addr" name="Address" class="form-control" rows="2" autocomplete="street-address" maxlength="300"></textarea></div>
+                </div>
+                <p class="reg-hint">Give at least a cellphone number or an email address so the church can contact you.</p>
+            </fieldset>
+
+            <fieldset class="reg-step" data-step="2" hidden>
+                <legend>Family</legend>
+                <div class="form-grid">
+                    <div class="form-group"><label for="r-marital">Marital status</label><select id="r-marital" name="MaritalStatus" class="form-control" data-list="marital"><option value="">Choose…</option></select></div>
+                    <div class="form-group"><label for="r-spouse">Spouse's name</label><input id="r-spouse" name="SpouseName" class="form-control" maxlength="80" /></div>
+                </div>
+                <h3 class="reg-sub">Children you are registering with you</h3>
+                <p class="reg-hint">Children under 18 who come to church with you. They get their own member records, linked to you. You give consent on their behalf.</p>
+                <div id="kids"></div>
+                <button type="button" class="btn btn--ghost btn--sm" id="add-kid">+ Add a child</button>
+            </fieldset>
+
+            <fieldset class="reg-step" data-step="3" hidden>
+                <legend>Studies and work</legend>
+                <p class="reg-hint">Optional. It helps ministries plan support such as study help, skills programmes and job opportunities.</p>
+                <div class="form-grid">
+                    <div class="form-group"><label for="r-edu">Highest education</label><select id="r-edu" name="Education" class="form-control" data-list="education"><option value="">Choose…</option></select></div>
+                    <div class="form-group"><label for="r-qual">Qualification</label><input id="r-qual" name="Qualification" class="form-control" maxlength="120" /></div>
+                    <div class="form-group"><label for="r-inst">School, college or university</label><input id="r-inst" name="Institution" class="form-control" maxlength="120" /></div>
+                    <div class="form-group"><label for="r-emp">Work situation</label><select id="r-emp" name="Employment" class="form-control" data-list="employment"><option value="">Choose…</option></select></div>
+                    <div class="form-group"><label for="r-occ">Occupation</label><input id="r-occ" name="Occupation" class="form-control" maxlength="120" /></div>
+                    <div class="form-group"><label for="r-job">Looking for work?</label><select id="r-job" name="JobSeeking" class="form-control"><option value="">Choose…</option><option>Yes</option><option>No</option></select></div>
+                    <div class="form-group full"><label for="r-skills">Skills you could share</label><textarea id="r-skills" name="Skills" class="form-control" rows="2" maxlength="500" placeholder="e.g. sound and media, teaching, cooking, accounting"></textarea></div>
+                </div>
+            </fieldset>
+
+            <fieldset class="reg-step" data-step="4" hidden>
+                <legend>Ministries and support</legend>
+                <h3 class="reg-sub">Which ministries would you like to be part of?</h3>
+                <div class="reg-chips" id="min-chips"><p class="reg-hint">Loading the ministries…</p></div>
+                <h3 class="reg-sub">Would you like support with any of these?</h3>
+                <div class="reg-chips" id="sup-chips"></div>
+            </fieldset>
+
+            <fieldset class="reg-step" data-step="5" hidden>
+                <legend>Check and confirm</legend>
+                <div id="reg-summary" class="reg-summary"></div>
+                <label class="reg-consent"><input type="checkbox" name="Consent" required /> <span>I agree that @SiteOptions.Value.LegalName may keep and use these details (and those of the children I registered) for membership, ministry and pastoral care, as set out in the <a href="/privacy" target="_blank">privacy notice</a>. *</span></label>
+            </fieldset>
+
+            <div class="reg-nav">
+                <button type="button" class="btn btn--ghost" id="reg-back" hidden>Back</button>
+                <button type="button" class="btn btn--primary" id="reg-next">Next @Html.Icon("arrow")</button>
+                <button type="submit" class="btn btn--primary" id="reg-send" hidden>Send my registration</button>
+            </div>
+        </form>
+
+        <div class="reg-card reg-done" id="reg-done" hidden>
+            <div class="reg-done-icon">@Html.Icon("check")</div>
+            <h2>Thank you, <span id="done-name"></span></h2>
+            <p>Your registration has been received (reference <b id="done-ref"></b>). A church leader will review it and welcome you as a member.</p>
+            <a href="/" class="btn btn--ghost">Back to the home page</a>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/ops-api.js" asp-append-version="true" defer></script>
+    <script src="~/js/register.js" asp-append-version="true" defer></script>
+}

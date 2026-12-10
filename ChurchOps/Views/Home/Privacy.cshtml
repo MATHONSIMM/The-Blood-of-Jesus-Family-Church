@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "Privacy notice";
+    ViewData["MetaDescription"] = "How The Blood of Jesus Family Church collects, uses and protects members' personal information under POPIA.";
+    ViewData["CanonicalUrl"] = SiteOptions.Value.BaseUrl + "/privacy";
+    var site = SiteOptions.Value;
+}
+
+<section class="church-page-head">
+    <div class="container"><p class="church-kicker">POPIA</p><h1>Privacy notice</h1></div>
+</section>
+<section class="section section--tight">
+    <div class="container prose">
+        <p class="church-muted">This notice is a starting draft prepared with the church's systems. The church leadership should review it (and name its Information Officer) before members' real information is collected.</p>
+
+        <h2>Who is responsible</h2>
+        <p>@site.LegalName is responsible for the personal information collected through this website and the Church Operations Centre. Questions or requests go to the church's Information Officer.</p>
+        @if (!string.IsNullOrEmpty(site.Email)) { <p>Email: <a href="mailto:@site.Email">@site.Email</a></p> }
+
+        <h2>What we collect</h2>
+        <p>When you register as a member: your name, date of birth, gender, contact details, address, marital status, education and employment (optional), the ministries you are interested in, support you would like, and the names and dates of birth of children you register with you.</p>
+
+        <h2>Why we collect it</h2>
+        <ul>
+            <li>To keep the church's membership record and avoid duplicate records.</li>
+            <li>To connect you with the ministries you choose and let their leaders reach you.</li>
+            <li>For pastoral care and support you ask for (for example help finding work).</li>
+            <li>For church planning, using totals (for example how many youth or seniors), not individual details.</li>
+        </ul>
+        <p>We rely on your consent, which you give on the registration form, and on the church's legitimate interest in running its ministries. You can withdraw consent at any time.</p>
+
+        <h2>Who can see it</h2>
+        <p>Only church leaders with an account, and only the parts their role needs. A ministry leader sees the members of their own ministry. Children's contact details and dates of birth, and pastoral notes, are restricted to the few people allowed to see sensitive details. Financial records are kept separate and are only visible to the finance team.</p>
+        <p>We do not sell or share your information with anyone outside the church, except where the law requires it.</p>
+
+        <h2>Where it is stored and how it is protected</h2>
+        <p>The records are stored in the church's private Google account (Google Sheets and Google Drive). Access requires a password; leaders with access to finances, sensitive details or administration also use a second sign-in step (an authenticator app). Every change is recorded in an activity log.</p>
+
+        <h2>How long we keep it</h2>
+        <p>While you are a member, and afterwards only as long as the church needs it for its records or the law requires. Declined registrations are kept with the reason for a limited time and then removed.</p>
+
+        <h2>Your rights</h2>
+        <p>You may ask to see the information the church holds about you, ask for it to be corrected, or ask for it to be deleted. You may also complain to the Information Regulator of South Africa (inforegulator.org.za).</p>
+
+        <h2>Children</h2>
+        <p>A parent or guardian registers children under 18 together with themselves and gives consent on their behalf.</p>
+    </div>
+</section>

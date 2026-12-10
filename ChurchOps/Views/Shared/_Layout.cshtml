@@ -1,0 +1,105 @@
+@{
+    var site = SiteOptions.Value;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string Active(params string[] a) => a.Contains(action) ? "is-active" : "";
+    var bodyClass = ViewData["BodyClass"]?.ToString() ?? "";
+}
+<!DOCTYPE html>
+<html lang="en-ZA" data-theme="light" data-base="">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#7f1d1d" />
+    <title>@ViewData["Title"] | @site.Name</title>
+    @if (ViewData["NoIndex"] is true) { <meta name="robots" content="noindex, nofollow" /> }
+    @if (!string.IsNullOrEmpty(ViewData["MetaDescription"]?.ToString()))
+    {
+        <meta name="description" content="@ViewData["MetaDescription"]" />
+        <meta property="og:description" content="@ViewData["MetaDescription"]" />
+    }
+    @if (!string.IsNullOrEmpty(ViewData["CanonicalUrl"]?.ToString()))
+    {
+        <link rel="canonical" href="@ViewData["CanonicalUrl"]" />
+        <meta property="og:url" content="@ViewData["CanonicalUrl"]" />
+    }
+    <meta property="og:title" content="@(ViewData["OgTitle"]?.ToString() ?? (ViewData["Title"] + " | " + site.Name))" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="@site.Name" />
+    <meta property="og:locale" content="en_ZA" />
+    <meta property="og:image" content="@(site.BaseUrl)/images/brand/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Blood of Jesus Family Church" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="manifest" href="~/site.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="BJFC" />
+    <link rel="icon" href="~/images/brand/icon-32.png" type="image/png" />
+    <link rel="apple-touch-icon" href="~/images/brand/icon-180.png" />
+    <link rel="preload" href="~/fonts/plus-jakarta-sans-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/church.css" asp-append-version="true" />
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
+    @RenderSection("Head", required: false)
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "Church",
+      "name": "@site.LegalName",
+      "url": "@site.BaseUrl",
+      "logo": "@(site.BaseUrl)/images/brand/church-logo.png"
+    }
+    </script>
+</head>
+<body class="church-site @bodyClass" data-api-url="@site.ApiUrl">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="church-header">
+        <div class="container church-header-inner">
+            <a href="/" class="church-brand" aria-label="@site.Name, home">
+                <img src="~/images/brand/church-logo-160.png" alt="" width="160" height="160" />
+                <span><b>The Blood of Jesus</b><em>Family Church</em></span>
+            </a>
+            <nav class="church-nav" aria-label="Main">
+                <a href="/" class="@Active("Index")">Home</a>
+                <a href="/register" class="@Active("Register")">Become a member</a>
+                <a href="/privacy" class="@Active("Privacy")">Privacy</a>
+            </nav>
+            <div class="church-header-actions">
+                <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch between light and dark mode">@Html.Icon("moon", "ic icon-moon")@Html.Icon("sun", "ic icon-sun")</button>
+                <a href="/portal/login" class="btn btn--ghost btn--sm">Leaders sign in</a>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content">
+        @RenderBody()
+    </main>
+
+    <footer class="church-footer">
+        <div class="container church-footer-inner">
+            <div class="church-brand church-brand--footer">
+                <img src="~/images/brand/church-logo-160.png" alt="" width="160" height="160" loading="lazy" />
+                <span><b>The Blood of Jesus</b><em>Family Church</em></span>
+            </div>
+            <ul class="church-footer-links">
+                <li><a href="/register">Become a member</a></li>
+                <li><a href="/privacy">Privacy (POPIA)</a></li>
+                <li><a href="/portal/login">Leaders sign in</a></li>
+                @if (!string.IsNullOrEmpty(site.Email)) { <li><a href="mailto:@site.Email">@site.Email</a></li> }
+                @if (site.HasWhatsApp) { <li><a href="@site.WhatsAppLink("Hello, I have a question for the church.")">WhatsApp</a></li> }
+            </ul>
+        </div>
+        <div class="container church-footer-bottom">
+            <span>&copy; @DateTime.Now.Year @site.LegalName</span>
+            <span>Website and Church Operations Centre built by <a href="@site.BuiltByUrl" target="_blank" rel="noopener">@site.BuiltBy</a></span>
+        </div>
+    </footer>
+
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    @RenderSection("Scripts", required: false)
+    <partial name="~/Views/Shared/_InstallHelp.cshtml" />
+    <script src="~/js/pwa.js" asp-append-version="true" defer></script>
+</body>
+</html>
