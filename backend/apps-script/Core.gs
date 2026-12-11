@@ -176,7 +176,7 @@ function sendMail_(to, subject, html, opts) {
   } catch (e) { console.error('Mail failed', to, e); return false; }
 }
 
-function siteUrl_(path) { return String(prop_('SITE_URL') || 'https://mathonsimm.github.io/BloodOfJesusFamilyChurch').replace(/\/$/, '') + (path || ''); }
+function siteUrl_(path) { return String(prop_('SITE_URL') || 'https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church').replace(/\/$/, '') + (path || ''); }
 function siteLink_(path, label) {
   return `<p><a href="${siteUrl_(path)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700">${label}</a></p>`;
 }

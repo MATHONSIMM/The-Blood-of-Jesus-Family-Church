@@ -6,7 +6,7 @@ public class SiteSettings
     public string Name { get; set; } = "The Blood of Jesus Family Church";
     public string LegalName { get; set; } = "The Blood of Jesus Family Church";
     public string RegistrationNumber { get; set; } = "";
-    public string BaseUrl { get; set; } = "https://mathonsimm.github.io/BloodOfJesusFamilyChurch";
+    public string BaseUrl { get; set; } = "https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church";
     public string Phone { get; set; } = "";
     public string PhoneDisplay { get; set; } = "";
     public string WhatsApp { get; set; } = "";

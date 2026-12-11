@@ -2,7 +2,7 @@
    Pages: network first (always the latest), cached copy when offline.
    Styles, scripts, fonts and images: served from cache, refreshed in the background. */
 const VERSION = 'bjfc-v1';
-const SCOPE = self.registration.scope;               // e.g. https://mathonsimm.github.io/BloodOfJesusFamilyChurch/
+const SCOPE = self.registration.scope;               // e.g. https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church/
 const CORE = ['', 'site.webmanifest', 'images/brand/church-logo-160.png', 'images/brand/icon-192.png'].map(p => SCOPE + p);
 
 self.addEventListener('install', e => {

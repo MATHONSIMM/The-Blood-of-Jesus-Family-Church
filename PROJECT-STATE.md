@@ -3,7 +3,7 @@
 **Client:** The Blood of Jesus Family Church · **Built by:** M-Tech Business Solutions
 **Backend version:** 1.0.0 (`APP.version` in Core.gs; the app expects `NEED = '1.0.0'`)
 **PC folder:** `C:\M-Tech Business Solutions Projects\The Blood of Jesus Family Church`
-**GitHub repo / Pages URL:** to be created (default base path `/BloodOfJesusFamilyChurch`)
+**GitHub repo / Pages URL:** https://github.com/MATHONSIMM/The-Blood-of-Jesus-Family-Church · https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church/
 
 ## Done (stage 1: Operations Centre)
 - Foundation: church brand (red/gold, crest), roles and permissions, ministry scope, settings, audit.
@@ -23,4 +23,4 @@
 - Church to supply: contact details, the original crest file (the one supplied has a faint "WPS" watermark),
   Information Officer name, approved wording for the public site.
 - Stage 2: full public website (after the pastor provides content).
-- Create the GitHub repo, push, set `Site:ApiUrl` after the church's Google deployment.
+- Turn on GitHub Pages (Settings > Pages > Source: GitHub Actions); set `Site:ApiUrl` after the church's Google deployment.

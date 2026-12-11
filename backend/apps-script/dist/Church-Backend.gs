@@ -614,7 +614,7 @@ function sendMail_(to, subject, html, opts) {
   } catch (e) { console.error('Mail failed', to, e); return false; }
 }
 
-function siteUrl_(path) { return String(prop_('SITE_URL') || 'https://mathonsimm.github.io/BloodOfJesusFamilyChurch').replace(/\/$/, '') + (path || ''); }
+function siteUrl_(path) { return String(prop_('SITE_URL') || 'https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church').replace(/\/$/, '') + (path || ''); }
 function siteLink_(path, label) {
   return `<p><a href="${siteUrl_(path)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700">${label}</a></p>`;
 }
@@ -2126,7 +2126,7 @@ function setup() {
   const props = PropertiesService.getScriptProperties();
   const me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
   if (!props.getProperty('OWNER_EMAIL') && me) props.setProperty('OWNER_EMAIL', me);
-  if (!props.getProperty('SITE_URL')) props.setProperty('SITE_URL', 'https://mathonsimm.github.io/BloodOfJesusFamilyChurch');
+  if (!props.getProperty('SITE_URL')) props.setProperty('SITE_URL', 'https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church');
   pepper_();
   dataKey_();
   churchSetup_();
@@ -2164,7 +2164,7 @@ function menuRotateKey_() {
 }
 function menuSiteUrl_() {
   const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('Website address', 'Used for links in emails, e.g. https://mathonsimm.github.io/BloodOfJesusFamilyChurch', ui.ButtonSet.OK_CANCEL);
+  const r = ui.prompt('Website address', 'Used for links in emails, e.g. https://mathonsimm.github.io/The-Blood-of-Jesus-Family-Church', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() === ui.Button.OK && r.getResponseText().trim()) { PropertiesService.getScriptProperties().setProperty('SITE_URL', r.getResponseText().trim()); ui.alert('Saved.'); }
 }
 

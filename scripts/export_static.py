@@ -2,7 +2,7 @@
 """Export the running church site to static files for GitHub Pages.
 
 Usage: python3 scripts/export_static.py <server-url> <wwwroot-dir> <out-dir> <base-path>
-Example: python3 scripts/export_static.py http://127.0.0.1:5000 publish/wwwroot _site /BloodOfJesusFamilyChurch
+Example: python3 scripts/export_static.py http://127.0.0.1:5000 publish/wwwroot _site /The-Blood-of-Jesus-Family-Church
 
 - Public pages come from /sitemap.xml; the Operations Centre pages are listed below.
 - The Operations Centre runs in demo mode on GitHub Pages (no backend), with invented sample records tagged "Sample".
