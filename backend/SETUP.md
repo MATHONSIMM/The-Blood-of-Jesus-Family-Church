@@ -36,8 +36,12 @@ authenticator app (Google or Microsoft Authenticator). Keep the recovery codes s
 
 ## 6. Accounts for the leaders
 In **Users and access**, create each leader with a temporary password and their church role:
-Senior Pastor, Church Leadership, Treasurer, Finance Officer, Ministry Leader (tick their ministries),
-Ministry Assistant, Registration Administrator, Read-only.
+Senior Pastor, Church Leadership, Treasurer, Finance Officer, Ministry Leader / Chairperson (tick their ministries),
+Ministry Treasurer (tick their ministries), Offering Counter / Deposit Recorder, Ministry Assistant, Registration Administrator, Read-only.
+
+Bank slips: whoever deposits or pays records it under **Bank slips & funds** with a photo of the slip.
+The photos are saved in Drive under `Church Operations Files/Finance/Bank slips/Money in|Money out/<yyyy-mm>`,
+named `<date> <type> <fund> R<amount> <TX number>`. The treasurer checks each one against the bank statement.
 
 - The System Administrator (owner) manages accounts and settings but does **not** see the finances.
   Finance roles are handed out by the owner; every grant is logged and emailed to the existing finance team.

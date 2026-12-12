@@ -39,6 +39,7 @@ const TABS = {
   Ministries: ['MinistryID', 'Created', 'Name', 'Description', 'Leader', 'MinAge', 'MaxAge', 'Status', 'Color', 'Updated', 'Demo'],
   MinistryMembers: ['LinkID', 'Created', 'MinistryID', 'MemberID', 'Role', 'Status', 'Joined', 'Left', 'Updated', 'Demo'],
   Income: ['IncomeID', 'Created', 'Date', 'Category', 'Amount', 'Method', 'Service', 'EventID', 'MemberID', 'Description', 'Status', 'DepositID', 'CapturedBy', 'Reverses', 'Updated', 'Demo'],
+  BankTransactions: ['TxID', 'Created', 'Date', 'Direction', 'Type', 'MinistryID', 'Amount', 'Rejected', 'Counted', 'RejectNote', 'DepositedBy', 'Reference', 'Description', 'BankAccount', 'ProofFileID', 'ProofName', 'ProofUploadedAt', 'Status', 'RecordedBy', 'VerifiedBy', 'VerifiedAt', 'QueryNote', 'JournalID', 'Demo'],
   Deposits: ['DepositID', 'Created', 'Date', 'BankAccount', 'Amount', 'Reference', 'IncomeIDs', 'Status', 'ProofFileID', 'ProofName', 'StatementDate', 'StatementAmount',
     'ReconciledBy', 'ReconciledAt', 'Notes', 'RecordedBy', 'Updated', 'Demo'],
   Expenses: ['ExpenseID', 'Created', 'Date', 'Category', 'Description', 'Amount', 'Requester', 'MinistryID', 'EventID', 'BudgetRef', 'Status', 'SubmittedAt', 'ReviewedBy',
@@ -463,7 +464,7 @@ function saveUser_(b) {
   let ministries = Array.isArray(b.ministries) ? b.ministries.map(String) : (target ? ministriesOf_(target) : []);
   const knownMin = readTable_('Ministries').map(m => m.MinistryID);
   ministries = ministries.filter((x, i) => knownMin.indexOf(x) !== -1 && ministries.indexOf(x) === i);
-  if (perms.indexOf('ministry.lead') !== -1 && perms.indexOf('ministries.view') === -1 && !ministries.length) throw userError_('Choose the ministries this person leads or assists.');
+  if ((perms.indexOf('ministry.lead') !== -1 && perms.indexOf('ministries.view') === -1 || perms.indexOf('ministry.finance') !== -1 && perms.indexOf('finance.view') === -1) && !ministries.length) throw userError_('Choose the ministries this person leads or assists.');
   const temp = b.tempPassword ? checkPassword_(b.tempPassword) : '';
   if (!target && Array.isArray(b.profiles) && !temp) throw userError_('Set a temporary password for the new employee.');
   const tier = tierFor_(perms);

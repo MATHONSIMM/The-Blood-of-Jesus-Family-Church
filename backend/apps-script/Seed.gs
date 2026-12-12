@@ -172,6 +172,29 @@ function loadDemo_(opts) {
       PaidBy: x[3] === 'Paid' ? staff.treasurer : '', PaidAt: x[3] === 'Paid' ? new Date(today.getTime() - (x[5] - 2) * 864e5) : '', PayMethod: x[3] === 'Paid' ? 'EFT' : '', Demo: 'yes' });
     if (x[3] === 'Paid') postJournal_({ date: ymdDaysAgo(x[5] - 2), source: id, description: 'Expense ' + id + ': ' + x[1], lines: [{ a: accountFor_(x[0], 'Expense'), dr: x[2], cr: 0 }, { a: ACC_BANK, dr: 0, cr: x[2] }], demo: 'yes' }, null);
   });
+  // bank slips: the Monday deposit of Sunday's offering, ministry money and payments (sample, no slip photos)
+  const counters = ['Sipho Mokoena', 'Lerato Dlamini', 'Themba Nkosi'], bankTx = (t) => {
+    const id = seedRow_('banking', Object.assign({ BankAccount: 'Main account', ProofName: '', Demo: 'yes', RecordedBy: staff.treasurer || 'sample@church.demo' }, t));
+    const rej = num_(t.Rejected), lines = t.Direction === 'In'
+      ? [{ a: ACC_BANK, dr: t.Amount, cr: 0 }].concat(rej ? [{ a: ACC_CASH, dr: rej, cr: 0 }] : []).concat([{ a: accountFor_(BANK_IN_CATEGORY[t.Type], 'Income'), dr: 0, cr: t.Amount + rej }])
+      : [{ a: accountFor_(BANK_OUT_CATEGORY[t.Type], 'Expense'), dr: t.Amount, cr: 0 }, { a: ACC_BANK, dr: 0, cr: t.Amount }];
+    writeCell_(entity_('banking'), id, 'JournalID', postJournal_({ date: t.Date, source: id, description: (t.Direction === 'In' ? 'Deposit: ' : 'Payment: ') + t.Type + ', ' + t.Reference, lines, demo: 'yes' }, null));
+  };
+  for (let w = 20; w >= 0; w--) {
+    const sun = new Date(today.getTime() - w * 7 * 864e5 - today.getDay() * 864e5), mon = ymd_(new Date(sun.getTime() + 864e5));
+    if (day_(mon) > today.getTime()) continue;
+    const amt = 1400 + Math.round(R() * 12) * 50, rej = w % 5 === 1 ? 50 : w % 7 === 3 ? 100 : 0;
+    bankTx({ Date: mon, Direction: 'In', Type: 'Offering', MinistryID: '', Amount: amt, Rejected: rej || '', Counted: amt + rej, RejectNote: rej ? 'Machine rejected a damaged note; kept by the treasurer as petty cash.' : '',
+      DepositedBy: counters[w % 3], Reference: 'Offering ' + ymd_(sun), Status: w > 2 ? 'Verified' : w === 1 ? 'Queried' : 'Submitted', QueryNote: w === 1 ? 'The slip photo is blurry. Please upload a clearer picture.' : '', VerifiedBy: w > 2 ? staff.treasurer : '' });
+    if (w % 4 === 2) bankTx({ Date: mon, Direction: 'In', Type: 'Tithes', MinistryID: '', Amount: 2500 + Math.round(R() * 20) * 100, DepositedBy: counters[(w + 1) % 3], Reference: 'Tithes ' + ymd_(sun), Status: w > 2 ? 'Verified' : 'Submitted', VerifiedBy: w > 2 ? staff.treasurer : '' });
+  }
+  [[90, 'In', 'Fundraising', 'Youth Ministry', 1850, 'Youth fundraising: car wash'], [60, 'In', 'Fundraising', 'Youth Ministry', 2400, 'Youth fundraising: fun day'], [45, 'Out', 'Ministry claim', 'Youth Ministry', 1200, 'Youth camp transport claim'],
+    [25, 'In', 'Fundraising', 'Youth Ministry', 1300, 'Youth fundraising: bake sale'], [8, 'Out', 'Catering', 'Youth Ministry', 650, 'Youth night snacks'],
+    [70, 'In', 'Special contribution', 'Singers / Choir', 3200, 'Choir uniform contributions'], [30, 'Out', 'Payment', 'Singers / Choir', 2750, 'Choir uniforms (tailor)'],
+    [50, 'In', 'Donation', 'Sunday School', 900, 'Sunday School donation'], [12, 'Out', 'Payment', 'Sunday School', 480, 'Sunday School crayons and books'],
+    [40, 'In', 'Fundraising', 'Marriage Council', 1600, 'Couples dinner tickets'], [55, 'Out', 'Utilities', '', 2150, 'Electricity: church building'], [20, 'Out', 'Bank charges', '', 385, 'Monthly bank fees']]
+    .forEach((x, i) => bankTx({ Date: ymdDaysAgo(x[0]), Direction: x[1], Type: x[2], MinistryID: x[3] ? M[x[3]] : '', Amount: x[4], Reference: x[5], DepositedBy: x[3] === 'Youth Ministry' ? 'Kabelo Mathebula' : counters[i % 3],
+      Description: x[1] === 'In' ? 'Collected by the ministry and deposited into the church account.' : 'Paid from the church account.', Status: x[0] > 10 ? 'Verified' : 'Submitted', VerifiedBy: x[0] > 10 ? staff.treasurer : '' }));
   const yr = today.getFullYear();
   [['Utilities', 24000], ['Events and conferences', 30000], ['Building and maintenance', 40000], ['Outreach and welfare', 20000], ['Tithes', 380000], ['Offerings', 110000]]
     .forEach(b2 => seedRow_('budgets', { Year: yr, Category: b2[0], Amount: b2[1], Demo: 'yes' }));
@@ -183,7 +206,7 @@ function loadDemo_(opts) {
 
 function removeDemo_() {
   let n = 0;
-  ['Applications', 'Members', 'FamilyLinks', 'Ministries', 'MinistryMembers', 'Income', 'Deposits', 'Expenses', 'Journal', 'Budgets', 'Events', 'Tasks', 'Documents'].forEach(tab => {
+  ['Applications', 'Members', 'FamilyLinks', 'Ministries', 'MinistryMembers', 'Income', 'Deposits', 'BankTransactions', 'Expenses', 'Journal', 'Budgets', 'Events', 'Tasks', 'Documents'].forEach(tab => {
     const col = TABS[tab].indexOf('Demo'); if (col === -1) return;
     withLock_(() => { n += deleteRowsWhere_(sheet_(tab), r => r[col] === 'yes') || 0; });
   });

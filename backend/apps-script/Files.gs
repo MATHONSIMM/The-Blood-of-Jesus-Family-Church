@@ -39,7 +39,7 @@ function subfolder_(folder, name) { const it = folder.getFoldersByName(name); re
 function setupFolders() {
   const root = filesRoot_();
   DOC_CATEGORIES.forEach(c => subfolder_(subfolder_(root, 'Documents'), c));
-  ['Deposits', 'Expenses'].forEach(c => subfolder_(subfolder_(root, 'Finance'), c));
+  ['Deposits', 'Expenses', 'Bank slips'].forEach(c => subfolder_(subfolder_(root, 'Finance'), c));
   Logger.log('Folders ready in ' + root.getName());
 }
 
@@ -110,6 +110,9 @@ function attachProof_(b) {
   let e, rec, cols, folderName;
   if (kind === 'deposits') { if (!can_(user, 'deposits.record')) throw userError_('You do not have access to do this.', 'forbidden'); e = entity_('deposits'); rec = mustFind_(e, b.id); cols = ['ProofFileID', 'ProofName']; folderName = 'Deposits';
     if (rec.Status !== 'Recorded' && rec.ProofFileID) throw userError_('This deposit is reconciled; its proof can no longer be replaced.'); }
+  else if (kind === 'banking') { e = entity_('banking'); rec = mustFindScoped_(user, e, b.id); cols = ['ProofFileID', 'ProofName']; folderName = 'Bank slips';
+    const mine = String(rec.RecordedBy).toLowerCase() === user.Email;
+    if (!((mine && rec.Status === 'Queried') || (can_(user, 'finance.reconcile') && rec.Status !== 'Verified' && rec.Status !== 'Reversed'))) throw userError_('A new slip can only be attached while the treasurer has a question about it.', 'forbidden'); }
   else if (kind === 'expenses') { e = entity_('expenses'); rec = mustFindScoped_(user, e, b.id); cols = ['ReceiptFileID', 'ReceiptName']; folderName = 'Expenses';
     const mine = String(rec.Requester).toLowerCase() === user.Email;
     if (!(mine && ['Draft', 'Rejected', 'Submitted'].indexOf(rec.Status) !== -1) && !can_(user, 'expenses.pay')) throw userError_('You do not have access to do this.', 'forbidden'); }
@@ -119,7 +122,8 @@ function attachProof_(b) {
   f.setDescription('Church Operations Centre ' + id + ', uploaded by ' + user.Email);
   if (rec[cols[0]]) { try { DriveApp.getFileById(String(rec[cols[0]])).setTrashed(true); } catch (x) { /* already gone */ } }
   writeCells_(e, id, { [cols[0]]: f.getId(), [cols[1]]: up.name });
-  log_(user.Email, kind === 'deposits' ? 'deposit_proof_attached' : 'expense_receipt_attached', id, up.name);
+  log_(user.Email, kind === 'deposits' ? 'deposit_proof_attached' : kind === 'banking' ? 'bank_slip_replaced' : 'expense_receipt_attached', id, up.name);
+  if (kind === 'banking') writeCell_(e, id, 'ProofUploadedAt', new Date());
   return { attached: true, name: up.name };
 }
 function openProof_(b) {
@@ -128,6 +132,7 @@ function openProof_(b) {
   let rec, fid;
   if (kind === 'deposits') { if (!can_(user, 'finance.view')) throw userError_('You do not have access to this.', 'forbidden'); rec = mustFind_(entity_('deposits'), b.id); fid = rec.ProofFileID; }
   else if (kind === 'expenses') { rec = mustFindScoped_(user, entity_('expenses'), b.id); fid = rec.ReceiptFileID; }
+  else if (kind === 'banking') { rec = mustFindScoped_(user, entity_('banking'), b.id); fid = rec.ProofFileID; }
   else throw userError_('Unknown record type.');
   if (!fid) throw userError_('No file is attached yet.');
   log_(user.Email, 'proof_opened', kind === 'deposits' ? rec.DepositID : rec.ExpenseID, '');

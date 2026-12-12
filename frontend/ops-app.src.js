@@ -57,7 +57,8 @@
     { g: 'Membership', items: [['applications', 'Registrations', 'mail', 'applications.view'], ['members', 'Members', 'users', ['members.view', 'ministry.lead']]] },
     { g: 'Ministries', items: [['ministries', 'Ministries', 'layers', ['ministries.view', 'ministry.lead']]] },
     { g: 'Events', items: [['events', 'Events & programmes', 'calendar', ['events.view', 'ministry.lead']], ['tasks', 'Tasks', 'checksquare', ['events.view', 'ministry.lead']]] },
-    { g: 'Finance', items: [['income', 'Income', 'money', 'finance.view'], ['deposits', 'Bank deposits', 'briefcase', 'finance.view'], ['expenses', 'Expenses', 'receipt', ['finance.view', 'expenses.request']],
+    { g: 'Finance', items: [['banking', 'Bank slips & funds', 'image', ['finance.view', 'banking.record', 'ministry.finance']], ['expenses', 'Expenses & claims', 'receipt', ['finance.view', 'expenses.request']],
+      ['income', 'Collections register', 'money', 'finance.view'], ['deposits', 'Deposit batches', 'briefcase', 'finance.view'],
       ['journal', 'Journal', 'file', 'finance.view'], ['budgets', 'Budgets', 'chart', 'finance.view'], ['accounts', 'Chart of accounts', 'layers', 'finance.view']] },
     { g: 'Records', items: [['documents', 'Documents', 'folder', 'documents.view'], ['reports', 'Reports', 'chart', 'reports.view']] },
     { g: 'Administration', items: [['team', 'Users and access', 'user', 'users.view'], ['activity', 'Activity log', 'clock', 'audit.view'], ['settings', 'Settings', 'settings', 'settings.view']] },
@@ -73,6 +74,8 @@
   function setTitle(t) { $('#ops-title').textContent = t; document.title = t + ' | Church Operations Centre'; }
 
   /* ---------------- field definitions (forms and detail pages) ---------------- */
+  function minName(id) { var m = L('ministries').filter(function (x) { return x.id === id; })[0]; return m ? m.name : nm(id); }
+  function fundName(r) { return r.MinistryID ? minName(r.MinistryID) : 'General church'; }
   function L(k) { return (S.lists && S.lists[k]) || []; }
   function mins() { return L('ministries').map(function (m) { return [m.id, m.name]; }); }
   var F = {
@@ -101,6 +104,8 @@
       { k: 'Date', l: 'Date collected', t: 'date', req: 1 }, { k: 'Category', l: 'Category', t: 'select', o: L('incomeCategories'), req: 1 }, { k: 'Amount', l: 'Amount', t: 'money', req: 1 },
       { k: 'Method', l: 'How it was given', t: 'select', o: L('payMethods') }, { k: 'Service', l: 'Service or occasion' }, { k: 'EventID', l: 'Event', t: 'ref', ref: 'events' },
       { k: 'MemberID', l: 'Given by (optional)', t: 'member' }, { k: 'Description', l: 'Description', t: 'textarea', full: 1 }]; },
+    banking: function () { return [
+      { k: 'Reference', l: 'Reference on the slip', req: 1 }, { k: 'Description', l: 'Description', t: 'textarea', full: 1 }]; },
     deposits: function () { return [
       { k: 'Date', l: 'Date deposited', t: 'date', req: 1 }, { k: 'BankAccount', l: 'Bank account', t: 'select', o: L('bankAccounts') }, { k: 'Amount', l: 'Amount deposited', t: 'money', req: 1 },
       { k: 'Reference', l: 'Bank reference' }, { k: 'IncomeIDs', l: 'Collections in this deposit (cash and cheques not yet deposited)', t: 'incomepick', full: 1 }, { k: 'Notes', l: 'Notes', t: 'textarea', full: 1 }]; },
@@ -129,9 +134,9 @@
       { k: 'LinkType', l: 'Linked to', t: 'select', o: [['', 'Nothing'], ['members', 'A member'], ['ministries', 'A ministry'], ['events', 'An event'], ['expenses', 'An expense'], ['deposits', 'A deposit']] },
       { k: 'LinkID', l: 'Record number (e.g. MIN-1001)' }, { k: 'Owner', l: 'Responsible person', t: 'staff' }, { k: 'Notes', l: 'Notes', t: 'textarea', full: 1 }]; },
   };
-  var LABEL = { applications: 'registration', members: 'member', familyLinks: 'family link', ministries: 'ministry', ministryMembers: 'ministry member', income: 'income entry', deposits: 'deposit', expenses: 'expense request',
+  var LABEL = { applications: 'registration', members: 'member', familyLinks: 'family link', ministries: 'ministry', ministryMembers: 'ministry member', income: 'income entry', deposits: 'deposit', banking: 'bank slip', expenses: 'expense request',
     journal: 'journal entry', accounts: 'account', budgets: 'budget line', events: 'event', tasks: 'task', documents: 'document' };
-  var TITLE = { applications: 'Registrations', members: 'Members', familyLinks: 'Family', ministries: 'Ministries', ministryMembers: 'Ministry members', income: 'Income', deposits: 'Bank deposits', expenses: 'Expenses',
+  var TITLE = { applications: 'Registrations', members: 'Members', familyLinks: 'Family', ministries: 'Ministries', ministryMembers: 'Ministry members', income: 'Income', deposits: 'Deposit batches', banking: 'Bank slips', expenses: 'Expenses',
     journal: 'Journal', accounts: 'Chart of accounts', budgets: 'Budgets', events: 'Events & programmes', tasks: 'Tasks', documents: 'Documents' };
 
   /* ---------------- reference pickers ---------------- */
@@ -270,6 +275,10 @@
     ministryMembers: [['MemberID', 'Member', function (r) { return '<b>' + esc(nm(r.MemberID)) + '</b><small>' + esc(nm(r.MinistryID)) + '</small>'; }], ['Role', 'Role', 'badge'], ['Status', 'Status', 'badge'], ['Joined', 'Joined', 'date']],
     familyLinks: [['RelatedID', 'Family member', function (r) { return link('members', r.RelatedID, nm(r.RelatedID)); }], ['Relation', 'Relationship']],
     income: [['id', 'Ref', 'ref'], ['Date', 'Date', 'date'], ['Category', 'Category', function (r) { return '<b>' + esc(r.Category) + '</b>' + sample(r) + '<small>' + esc(r.Service || '') + '</small>'; }], ['Method', 'Method'], ['Amount', 'Amount', 'money'], ['Status', 'Status', 'badge'], ['DepositID', 'Deposit', function (r) { return r.DepositID ? link('deposits', r.DepositID, r.DepositID) : ''; }]],
+    banking: [['id', 'Ref', 'ref'], ['Date', 'Date', 'date'], ['Direction', 'In / out', function (r) { return r.Direction === 'Out' ? '<span class="dir dir--out">Money out</span>' : '<span class="dir dir--in">Money in</span>'; }],
+      ['Type', 'For', function (r) { return '<b>' + esc(r.Type) + '</b>' + sample(r) + '<small>' + esc(fundName(r)) + '</small>'; }], ['Reference', 'Reference', function (r) { return esc(r.Reference) + '<small>' + esc(r.DepositedBy || '') + '</small>'; }],
+      ['Amount', 'Amount', function (r) { return '<span class="' + (r.Direction === 'Out' ? 'amt-out' : 'amt-in') + '">' + (r.Direction === 'Out' ? '−' : '+') + money(r.Amount) + '</span>' + (Number(r.Rejected) ? '<small>' + money(r.Rejected) + ' rejected</small>' : ''); }, 'num'],
+      ['ProofName', 'Slip', function (r) { return r.HasProof ? ic('image') : '<small class="text-muted">sample</small>'; }], ['Status', 'Status', 'badge']],
     deposits: [['id', 'Ref', 'ref'], ['Date', 'Deposited', 'date'], ['Reference', 'Reference', function (r) { return esc(r.Reference) + sample(r) + '<small>' + esc(r.BankAccount || '') + '</small>'; }], ['Linked', 'Collected', 'money'], ['Amount', 'Deposited', 'money'],
       ['HasProof', 'Proof', function (r) { return r.HasProof ? badge('Attached') : '<span class="late">Missing</span>'; }], ['Status', 'Status', 'badge']],
     expenses: [['id', 'Ref', 'ref'], ['Description', 'Expense', function (r) { return '<b>' + esc(r.Description) + '</b>' + sample(r) + '<small>' + esc(r.Category) + (r.MinistryID ? ' · ' + esc(nm(r.MinistryID)) : '') + '</small>'; }], ['Requester', 'Requested by', 'staff'], ['Amount', 'Amount', 'money'], ['Status', 'Status', 'badge'], ['Date', 'Date', 'date']],
@@ -280,7 +289,7 @@
     tasks: [['Title', 'Task', function (r) { return '<b>' + esc(r.Title) + '</b><small>' + esc(nm(r.EventID)) + '</small>'; }], ['Owner', 'Responsible', 'staff'], ['Due', 'Due', function (r) { return r.Due ? '<span class="' + (r.Overdue ? 'late' : '') + '">' + date(r.Due) + '</span>' : ''; }], ['Priority', 'Priority', 'badge'], ['Status', 'Status', 'taskstatus']],
     documents: [['Title', 'Document', function (r) { return '<b>' + esc(r.Title) + '</b>' + sample(r) + '<small>' + esc(r.FileName || 'No file yet') + (r.Version ? ' · v' + esc(r.Version) : '') + '</small>'; }], ['Category', 'Category'], ['Confidential', 'Confidential', function (r) { return r.Confidential === 'yes' ? badge('Confidential') : ''; }], ['LinkID', 'Linked to', function (r) { return r.LinkType && r.LinkID ? link(r.LinkType, r.LinkID, nm(r.LinkID)) : ''; }], ['Updated', 'Updated', 'date']],
   };
-  var FILTERS = { applications: ['Status', 'Gender'], members: ['Status', 'Gender', 'AgeGroup', 'MaritalStatus', 'Employment', 'JobSeeking'], ministries: ['Status'], income: ['Category', 'Method', 'Status'], deposits: ['Status', 'BankAccount'],
+  var FILTERS = { applications: ['Status', 'Gender'], members: ['Status', 'Gender', 'AgeGroup', 'MaritalStatus', 'Employment', 'JobSeeking'], ministries: ['Status'], income: ['Category', 'Method', 'Status'], deposits: ['Status', 'BankAccount'], banking: ['Direction', 'Type', 'MinistryID', 'Status'],
     expenses: ['Status', 'Category', 'MinistryID'], journal: ['Status'], accounts: ['Type', 'Status'], budgets: ['Year', 'Category'], events: ['Status', 'Category', 'MinistryID'], tasks: ['Status', 'Priority', 'Owner'], documents: ['Category', 'Confidential'] };
   /* Board view: [field to group by, columns in order, can drag cards to change it] */
   var BOARD = {
@@ -290,12 +299,13 @@
     tasks: ['Status', function () { return L('taskStatuses'); }, true],
     expenses: ['Status', function () { return L('expenseStatuses'); }, false],
     deposits: ['Status', function () { return L('depositStatuses'); }, false],
+    banking: ['Status', function () { return L('bankStatuses'); }, false],
     income: ['Status', function () { return L('incomeStatuses'); }, false],
   };
   var BOARD_DEFAULT = { applications: 1, events: 0, tasks: 1, expenses: 1 };
   function boardPref(entity) { try { var v = localStorage.getItem('bjfc-view-' + entity); if (v) return v === 'board'; } catch (e) { /* storage blocked */ } return !!BOARD_DEFAULT[entity]; }
   /* Calendar: which date each kind of record sits on ([start, end] spans several days). Timeline: projects only. */
-  var CAL = { events: ['Start', 'End'], tasks: ['Due'], income: ['Date'], expenses: ['Date'], deposits: ['Date'], members: ['Joined'] };
+  var CAL = { events: ['Start', 'End'], tasks: ['Due'], income: ['Date'], expenses: ['Date'], deposits: ['Date'], banking: ['Date'], members: ['Joined'] };
   function viewPref(entity) {
     var v = ''; try { v = localStorage.getItem('bjfc-view-' + entity) || ''; } catch (e) { /* storage blocked */ }
     if (v === 'cal' && CAL[entity]) return 'cal'; if (v === 'time' && entity === 'projects') return 'time';
@@ -433,6 +443,7 @@
     if (entity === 'tasks') return r.EventID ? nm(r.EventID) : '';
     if (entity === 'expenses') return r.Category + (r.MinistryID ? ' · ' + nm(r.MinistryID) : '');
     if (entity === 'deposits') return r.Reference || r.BankAccount;
+    if (entity === 'banking') return (r.Direction === 'Out' ? 'Money out · ' : 'Money in · ') + fundName(r);
     if (entity === 'income') return r.Service || r.Method;
     return '';
   }
@@ -489,7 +500,7 @@
     return api('get', { entity: entity, id: id }).then(function (d) {
       mergeRefs(d);
       var r = d.record;
-      var title = r.Name || r.Title || r.Description || (entity === 'income' ? r.Category + ' ' + money(r.Amount) : entity === 'deposits' ? 'Deposit ' + money(r.Amount) : entity === 'journal' ? 'Journal entry ' + r.id : entity === 'accounts' ? r.Code + ' ' + r.Name : entity === 'budgets' ? r.Year + ' ' + r.Category : '') || r.id;
+      var title = r.Name || r.Title || r.Description || (entity === 'income' ? r.Category + ' ' + money(r.Amount) : entity === 'deposits' ? 'Deposit ' + money(r.Amount) : entity === 'banking' ? (r.Direction === 'Out' ? 'Payment ' : 'Deposit ') + money(r.Amount) + ': ' + r.Type : entity === 'journal' ? 'Journal entry ' + r.id : entity === 'accounts' ? r.Code + ' ' + r.Name : entity === 'budgets' ? r.Year + ' ' + r.Category : '') || r.id;
       setTitle(title);
       var fields = F[entity]().filter(function (f) { return ['Title', 'Description'].indexOf(f.k) === -1 || entity === 'journal'; });
       var hook = DETAIL[entity] ? DETAIL[entity](r, d) : {};
@@ -519,7 +530,7 @@
       if (hook.after) hook.after();
     });
   }
-  var SING = { applications: 'registration', members: 'member', familylinks: 'family link', ministries: 'ministry', ministrymembers: 'ministry member', income: 'income', deposits: 'deposit', expenses: 'expense', accounts: 'account', budgets: 'budget', events: 'event', tasks: 'task', documents: 'document' };
+  var SING = { applications: 'registration', members: 'member', familylinks: 'family link', ministries: 'ministry', ministrymembers: 'ministry member', income: 'income', deposits: 'deposit', banking: 'bank slip', expenses: 'expense', accounts: 'account', budgets: 'budget', events: 'event', tasks: 'task', documents: 'document' };
   function prettyAction(a) { var m = /^([a-zA-Z]+)_(created|updated|deleted)$/.exec(a); if (m) m[1] = m[1].toLowerCase(); if (m && SING[m[1]]) return m[2][0].toUpperCase() + m[2].slice(1) + ' ' + SING[m[1]]; return String(a).replace(/_/g, ' ').replace(/^(\w)/, function (c) { return c.toUpperCase(); }); }
 
   /* ---------------- files: pick, send, open (private; contents come from the backend) ---------------- */
@@ -644,6 +655,9 @@
           if (e.target.closest('[data-min-members]')) { e.preventDefault(); drill(r, '', '', 'All members'); }
           var b = e.target.closest('[data-drill]'); if (b) drill(r, b.getAttribute('data-drill'), b.getAttribute('data-val'));
           var ad = e.target.closest('[data-add-member]'); if (ad) editForm('ministryMembers', null, { MinistryID: r.id }).then(rerender);
+          var mr = e.target.closest('[data-min-rec]'); if (mr) recordSlip(mr.getAttribute('data-min-rec'), { MinistryID: r.id, Type: mr.getAttribute('data-min-rec') === 'In' ? 'Fundraising' : 'Ministry claim' });
+          if (e.target.closest('[data-min-slips]')) { e.preventDefault(); S.bankFund = r.id; go('#/banking'); }
+          var tr = e.target.closest('#min-dash tr[data-href]'); if (tr) go(tr.getAttribute('data-href'));
         } };
     },
     events: function (r) {
@@ -672,6 +686,36 @@
           if (e.target.closest('[data-reconcile]')) promptModal('Check ' + r.id + ' against the bank statement', '<div class="form-grid"><div class="form-group"><label>Statement date *</label><input class="form-control" type="date" name="date" value="' + esc(r.StatementDate || r.Date) + '" /></div><div class="form-group"><label>Amount on the statement *</label><input class="form-control" type="number" step="0.01" name="amt" value="' + esc(r.StatementAmount !== '' ? r.StatementAmount : r.Amount) + '" /></div></div>', 'Save', function (f) {
             return api('reconcileDeposit', { id: r.id, statementDate: f.date.value, statementAmount: f.amt.value }).then(function (x) { toast(x.status === 'Reconciled' ? 'Reconciled' : 'Difference recorded'); rerender(); });
           });
+        } };
+    },
+    banking: function (r) {
+      var acts = '', fin = can('finance.reconcile');
+      if (r.Status !== 'Reversed' && fin && !r.Mine && r.Status !== 'Verified') acts += '<button class="btn btn--primary btn--sm" data-bstep="Verified">Matches the bank statement</button><button class="btn btn--ghost btn--sm" data-bstep="Queried">Ask a question</button>';
+      if (r.Status === 'Queried' && (r.Mine || fin)) acts += '<button class="btn btn--primary btn--sm" data-bstep="Submitted">Answer and send back</button>';
+      if (r.Status !== 'Reversed' && fin) acts += '<button class="btn btn--ghost btn--sm danger" data-brev>Reverse</button>';
+      var out = r.Direction === 'Out';
+      var note = r.Status === 'Queried' ? '<div class="alert alert--warn">' + ic('info') + '<div><b>The treasurer has a question.</b> ' + esc(r.QueryNote) + (r.Mine ? '<br>Answer it below, and upload a clearer slip if asked.' : '') + '</div></div>'
+        : r.Status === 'Reversed' ? '<div class="alert alert--info">' + ic('info') + '<span>' + esc(r.QueryNote || 'Reversed.') + ' The books show the reversal.</span></div>'
+        : r.Status === 'Verified' ? '<div class="alert alert--info">' + ic('check') + '<span>Checked against the bank statement by ' + esc(nm(r.VerifiedBy) || r.VerifiedBy) + (r.VerifiedAt ? ' on ' + date(r.VerifiedAt) : '') + '.</span></div>'
+        : '<div class="alert alert--info">' + ic('clock') + '<span>Waiting for the treasurer to check this slip against the bank statement.</span></div>';
+      return { actions: acts, noEdit: !fin || r.Status === 'Reversed',
+        top: '<div class="money-strip"><div><small>' + (out ? 'Money out' : 'Money in') + '</small><b class="' + (out ? 'amt-out' : 'amt-in') + '">' + (out ? '−' : '+') + money(r.Amount) + '</b></div><div><small>Fund</small><b>' + esc(fundName(r)) + '</b></div><div><small>For</small><b>' + esc(r.Type) + '</b></div><div><small>Status</small><b>' + badge(r.Status) + '</b></div></div>' + note +
+          (Number(r.Rejected) ? '<div class="alert alert--warn">' + ic('money') + '<div><b>Counted ' + money(r.Counted) + ', deposited ' + money(r.Amount) + ', machine rejected ' + money(r.Rejected) + '.</b> ' + esc(r.RejectNote) + ' The rejected amount sits in petty cash (cash on hand).</div></div>' : '') +
+          card('The slip', '<div class="slip-box" id="slip-box">' + (r.HasProof ? '<p class="text-muted">' + ic('image') + ' ' + esc(r.ProofName) + '</p><p class="small-note">Uploaded ' + (r.ProofUploadedAt ? date(r.ProofUploadedAt) : '') + ' by ' + esc(nm(r.RecordedBy) || r.RecordedBy) + '. Saved privately in Google Drive under Finance / Bank slips.</p>' : '<p class="text-muted">Sample record: no slip photo.</p>') + '</div>',
+            (r.HasProof ? '<button class="btn btn--ghost btn--sm" data-show-slip>Show the slip</button><button class="btn btn--ghost btn--sm" data-open-slip>Open / download</button>' : '') + ((r.Mine && r.Status === 'Queried') || (fin && r.Status === 'Submitted') ? '<button class="btn btn--ghost btn--sm" data-new-slip>Upload a new photo</button>' : '')),
+        click: function (e) {
+          if (e.target.closest('[data-open-slip]')) api('openProof', { kind: 'banking', id: r.id }).then(openFile, fail);
+          if (e.target.closest('[data-show-slip]')) api('openProof', { kind: 'banking', id: r.id }).then(function (d) {
+            var box = $('#slip-box'); if (!box) return;
+            if (/^image\//.test(d.mime)) box.insertAdjacentHTML('afterbegin', '<img class="slip-img" alt="Bank slip ' + esc(r.id) + '" src="data:' + d.mime + ';base64,' + d.data + '" />'); else openFile(d);
+          }, fail);
+          if (e.target.closest('[data-new-slip]')) attach('banking', r.id, '.png,.jpg,.jpeg,.webp,.heic,.pdf');
+          if (e.target.closest('[data-brev]')) promptModal('Reverse ' + r.id, '<p class="text-muted">The slip stays on record, marked Reversed, and the books get a mirror entry. Record it again correctly afterwards.</p><div class="form-group"><label>Reason *</label><input class="form-control" name="reason" /></div>', 'Reverse', function (f) {
+            return api('reverseBankTx', { id: r.id, reason: f.reason.value }).then(function () { toast('Reversed'); invalidate('banking'); rerender(); }); });
+          var st = e.target.closest('[data-bstep]'); if (!st) return; var to = st.getAttribute('data-bstep');
+          if (to === 'Verified') return api('bankTxAction', { id: r.id, to: to }).then(function () { toast('Checked against the statement'); invalidate('banking'); rerender(); }, fail);
+          promptModal(to === 'Queried' ? 'Ask about ' + r.id : 'Answer the question', '<div class="form-group"><label>' + (to === 'Queried' ? 'What is wrong? (the person who recorded it is emailed)' : 'Your answer') + ' *</label><textarea class="form-control" name="note" rows="3"></textarea></div>', to === 'Queried' ? 'Send question' : 'Send back', function (f) {
+            return api('bankTxAction', { id: r.id, to: to, note: f.note.value }).then(function () { toast(to === 'Queried' ? 'Question sent' : 'Sent back to the treasurer'); invalidate('banking'); rerender(); }); });
         } };
     },
     expenses: function (r) {
@@ -703,7 +747,7 @@
       return { noEdit: true, skipRelated: [],
         top: card('Lines', '<div class="table-scroll"><table class="data-table"><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>' + lines.map(function (l) { return '<tr><td>' + esc(acc(l.a)) + '</td><td class="num">' + (l.dr ? money(l.dr) : '') + '</td><td class="num">' + (l.cr ? money(l.cr) : '') + '</td></tr>'; }).join('') +
           '</tbody><tfoot><tr class="grand"><td>Total</td><td class="num">' + money(r.Debit) + '</td><td class="num">' + money(r.Credit) + '</td></tr></tfoot></table></div>' + (r.Reverses ? '<p>Reverses ' + link('journal', r.Reverses, r.Reverses) + '.</p>' : '') + (r.ReversedBy ? '<p>Reversed by ' + link('journal', r.ReversedBy, r.ReversedBy) + '.</p>' : '') +
-          (r.Source && /^(INC|DEP|EXP)-/.test(r.Source) ? '<p>From ' + link({ INC: 'income', DEP: 'deposits', EXP: 'expenses' }[r.Source.slice(0, 3)], r.Source, r.Source) + '.</p>' : '')),
+          (r.Source && /^(INC|DEP|EXP|TX)-/.test(r.Source) ? '<p>From ' + link({ INC: 'income', DEP: 'deposits', EXP: 'expenses', TX: 'banking' }[r.Source.split('-')[0]], r.Source, r.Source) + '.</p>' : '')),
         actions: r.Source === 'ADJ' && r.Status === 'Posted' && !r.Reverses && can('finance.reconcile') ? '<button class="btn btn--ghost btn--sm danger" data-rev>Reverse</button>' : '',
         click: function (e) { if (e.target.closest('[data-rev]')) promptModal('Reverse ' + r.id, '<div class="form-group"><label>Reason *</label><input class="form-control" name="reason" /></div>', 'Reverse', function (f) { return api('journalReverse', { id: r.id, reason: f.reason.value }).then(function () { toast('Reversed'); rerender(); }); }); } };
     },
@@ -736,7 +780,13 @@
         '<section class="card span-2"><div class="card-header"><div><h2 class="card-title">Joining and leaving</h2><span class="card-sub">Last 6 months</span></div><div class="chart-legend"><span><i style="background:#b91c1c"></i>Joined</span><span><i style="background:#d97706"></i>Left</span></div></div><div class="chart-box" id="ch-min"></div></section>' +
         card('Leaders', x.leaders.length ? '<ul class="plain-list">' + x.leaders.map(function (l) { return '<li>' + link('members', l.id, l.name) + ' <small>' + esc(l.role) + '</small></li>'; }).join('') + '</ul>' : '<p class="text-muted">No leaders recorded in this ministry yet.</p>') +
         card('Upcoming events', x.upcoming.length ? '<ul class="plain-list">' + x.upcoming.map(function (u) { return '<li>' + link('events', u.id, u.title) + ' <small>' + date(u.start) + (u.venue ? ' · ' + esc(u.venue) : '') + '</small></li>'; }).join('') + '</ul>' : '<p class="text-muted">Nothing planned yet.</p>') +
-        '</div>' + (x.canManage ? '<div class="toolbar-right" style="margin:8px 0 18px"><button class="btn btn--primary btn--sm" data-add-member>+ Add a member to ' + esc(r.Name) + '</button></div>' : '');
+        '</div>' + (x.fund ? '<section class="card fund-section"' + tagStyle(okColor(x.fund.color || '#b91c1c')) + '><div class="card-header"><div><h2 class="card-title">' + esc(r.Name) + ' money</h2><span class="card-sub">From the bank slips recorded for this ministry</span></div>' +
+          '<div class="toolbar-right">' + (can('banking.record') ? '<button class="btn btn--primary btn--sm" data-min-rec="In">+ Deposit</button><button class="btn btn--ghost btn--sm" data-min-rec="Out">+ Payment</button>' : '') + '<a class="btn btn--ghost btn--sm" href="#/banking" data-min-slips>All slips</a></div></div>' +
+          '<div class="money-strip"><div><small>Balance</small><b>' + money(x.fund.balance) + '</b></div><div><small>Money in</small><b class="amt-in">+' + money(x.fund.moneyIn) + '</b></div><div><small>Money out</small><b class="amt-out">−' + money(x.fund.moneyOut) + '</b></div><div><small>Not yet checked by the treasurer</small><b>' + money(x.fund.pending) + '</b></div></div>' +
+          (x.fund.recent.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>For</th><th>Reference</th><th>By</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + x.fund.recent.map(function (t) {
+            return '<tr data-href="#/banking/' + esc(t.id) + '"><td>' + date(t.date) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.ref) + '</td><td>' + esc(t.by) + '</td><td class="num ' + (t.dir === 'Out' ? 'amt-out' : 'amt-in') + '">' + (t.dir === 'Out' ? '−' : '+') + money(t.amount) + '</td><td>' + badge(t.status) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+            : '<p class="text-muted">No deposits or payments recorded for this ministry yet.</p>') + '</section>' : '') +
+        (x.canManage ? '<div class="toolbar-right" style="margin:8px 0 18px"><button class="btn btn--primary btn--sm" data-add-member>+ Add a member to ' + esc(r.Name) + '</button></div>' : '');
       lineChart($('#ch-min'), x.growth.map(function (m) { return m.label; }), [{ name: 'Joined', data: x.growth.map(function (m) { return m.joined; }), color: '#b91c1c' }, { name: 'Left', data: x.growth.map(function (m) { return m.left; }), color: '#d97706' }]);
     }).catch(function (e) { var box = $('#min-dash'); if (box) box.innerHTML = '<p class="text-muted">' + esc(e.message) + '</p>'; });
   }
@@ -755,15 +805,18 @@
       if (k.incomeMonth !== undefined) cards.push(['money', moneyShort(k.incomeMonth), 'Income this month', 'all categories', '#/income']);
       if (k.expensesMonth !== undefined) cards.push(['receipt', moneyShort(k.expensesMonth), 'Expenses paid this month', 'approved and paid', '#/expenses']);
       if (k.bank !== undefined) cards.push(['briefcase', moneyShort(k.bank), 'Bank (per the books)', moneyShort(k.cashNotDeposited) + ' cash not yet deposited', '#/deposits']);
+      if (k.mySlips !== undefined) cards.push(['image', k.mySlips, 'Bank slips I recorded', 'deposits and payments', '#/banking']);
       if (k.myTasks !== undefined) cards.push(['checksquare', k.myTasks, 'My open tasks', 'events and programmes', '#/tasks']);
       var html = '<div class="page-intro"><div><h1>' + (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + esc((S.me.name || 'there').replace(/^Demo /, '').split(' ')[0]) + '</h1><p>' + esc((S.settings && S.settings.values.company_name) || 'The Blood of Jesus Family Church') + ': membership, ministries, events' + (can('finance.view') ? ' and finances' : '') + ' in one place.</p></div><div class="toolbar-right">' +
         (can('members.edit') ? '<button class="btn btn--ghost btn--sm" data-q-new="members">+ Member</button>' : '') + (can('events.edit') ? '<button class="btn btn--ghost btn--sm" data-q-new="events">+ Event</button>' : '') +
-        (can('income.record') ? '<button class="btn btn--primary btn--sm" data-q-new="income">+ Record income</button>' : can('expenses.request') ? '<button class="btn btn--primary btn--sm" data-q-new="expenses">+ Request an expense</button>' : '') + '</div></div>' +
+        (can('banking.record') ? '<button class="btn btn--primary btn--sm" data-q-slip>+ Record a bank slip</button>' : can('income.record') ? '<button class="btn btn--primary btn--sm" data-q-new="income">+ Record income</button>' : can('expenses.request') ? '<button class="btn btn--primary btn--sm" data-q-new="expenses">+ Request an expense</button>' : '') + '</div></div>' +
         '<div class="kpi-grid">' + cards.map(function (x, i) { return '<a class="kpi kpi--' + (i % 8) + '" href="' + x[4] + '"><div class="kpi-icon">' + ic(x[0]) + '</div><div class="kpi-value">' + esc(x[1]) + '</div><div class="kpi-label">' + esc(x[2]) + '</div><div class="kpi-sub">' + esc(x[3]) + '</div></a>'; }).join('') + '</div>';
       html += '<div class="dash-grid">';
       if (c.money) html += '<section class="card span-2"><div class="card-header"><div><h2 class="card-title">Income and expenses</h2><span class="card-sub">Last 6 months</span></div><div class="chart-legend"><span><i style="background:#b91c1c"></i>Income</span><span><i style="background:#d97706"></i>Expenses paid</span></div></div><div class="chart-box" id="ch-money"></div></section>';
       else if (c.growth) html += '<section class="card span-2"><div class="card-header"><div><h2 class="card-title">New members</h2><span class="card-sub">Joined per month, last 6 months</span></div></div><div class="chart-box" id="ch-growth"></div></section>';
       html += '<section class="card"><div class="card-header"><h2 class="card-title">Needs attention</h2><span class="count-pill">' + d.attention.length + '</span></div>' + (d.attention.length ? '<ul class="attn">' + d.attention.map(function (a) { return '<li><a href="' + a.href + '">' + ic('info') + '<span>' + esc(a.text) + '</span></a></li>'; }).join('') + '</ul>' : '<div class="empty empty--sm">' + ic('check') + '<p>All clear.</p></div>') + '</section>';
+      if (d.funds && d.funds.length) html += '<section class="card span-2"><div class="card-header"><div><h2 class="card-title">' + (d.fundTotal !== null && d.fundTotal !== undefined ? 'Money per fund' : 'My ministry money') + '</h2><span class="card-sub">Balances from the bank slips' + (d.fundTotal !== null && d.fundTotal !== undefined ? ' · church account ' + money(d.fundTotal) : '') + '</span></div><a class="card-sub" href="#/banking">Bank slips</a></div>' +
+        '<div class="fund-grid fund-grid--dash">' + d.funds.map(function (f) { return '<a class="fund-card" href="#/banking" data-dfund="' + esc(f.id) + '"' + tagStyle(okColor(f.color || '#b91c1c')) + '><small>' + esc(f.name) + '</small><b>' + money(f.balance) + '</b><span>' + (f.last ? 'last slip ' + date(f.last) : 'no slips yet') + '</span></a>'; }).join('') + '</div></section>';
       if (d.ministries && d.ministries.length) html += '<section class="card span-2"><div class="card-header"><div><h2 class="card-title">' + (can('ministries.view') ? 'Ministries' : 'My ministries') + '</h2><span class="card-sub">Active members in each ministry</span></div><a class="card-sub" href="#/ministries">All</a></div><div class="min-grid">' +
         d.ministries.map(function (m) { return '<a class="min-tile"' + tagStyle(okColor(m.color)) + ' href="#/ministries/' + encodeURIComponent(m.id) + '"><b>' + esc(m.name) + '</b><span>' + m.members + ' member' + (m.members === 1 ? '' : 's') + '</span></a>'; }).join('') + '</div></section>';
       if (c.gender) html += '<section class="card"><div class="card-header"><h2 class="card-title">Gender</h2><a class="card-sub" href="#/members">Members</a></div>' + hbars(objParts(c.gender)) + '</section>';
@@ -777,7 +830,7 @@
       view.innerHTML = html;
       if (c.money) lineChart($('#ch-money'), c.money.map(function (m) { return m.label; }), [{ name: 'Income', data: c.money.map(function (m) { return m.income; }), color: '#b91c1c' }, { name: 'Expenses paid', data: c.money.map(function (m) { return m.expenses; }), color: '#d97706' }], true);
       if (c.growth) lineChart($('#ch-growth'), c.growth.map(function (m) { return m.label; }), [{ name: 'Joined', data: c.growth.map(function (m) { return m.joined; }), color: '#b91c1c' }]);
-      view.addEventListener('click', function (e) { var qn = e.target.closest('[data-q-new]'); if (qn) { var en = qn.getAttribute('data-q-new'); editForm(en).then(function (id) { go('#/' + en + '/' + id); }); } });
+      view.addEventListener('click', function (e) { var df = e.target.closest('[data-dfund]'); if (df) S.bankFund = df.getAttribute('data-dfund'); if (e.target.closest('[data-q-slip]')) recordSlip('In'); var qn = e.target.closest('[data-q-new]'); if (qn) { var en = qn.getAttribute('data-q-new'); editForm(en).then(function (id) { go('#/' + en + '/' + id); }); } });
     });
   }
   function lineChart(box, labels, series, isMoney) {
@@ -863,6 +916,83 @@
       m.el.addEventListener('input', bal);
       $('[data-more]', m.el).addEventListener('click', function () { $('.adj-lines', m.el).insertAdjacentHTML('beforeend', row()); });
     }, fail);
+  }
+  /* ---------------- bank slips: record every deposit and payment with a photo of the slip ---------------- */
+  function fundCards(funds, total) {
+    return '<div class="fund-grid">' + (total !== null && total !== undefined ? '<div class="fund-card fund-card--total"><small>Church bank account (all funds)</small><b>' + money(total) + '</b><span>money in minus money out, from the slips</span></div>' : '') +
+      funds.map(function (f) { return '<button type="button" class="fund-card" data-fund="' + esc(f.id) + '"' + tagStyle(okColor(f.color || '#b91c1c')) + '><small>' + esc(f.name) + '</small><b>' + money(f.balance) + '</b><span>+' + moneyShort(f.moneyIn) + ' in · −' + moneyShort(f.moneyOut) + ' out' + (f.pending ? ' · ' + moneyShort(f.pending) + ' not yet checked' : '') + '</span></button>'; }).join('') + '</div>';
+  }
+  function bankingPage() {
+    var fundF = S.bankFund; S.bankFund = undefined;
+    return api('fundBalances').then(function (fb) {
+      var can_rec = can('banking.record');
+      return listPage('banking', { intro: can('finance.view') ? 'Every deposit and payment on the church bank account, each with a photo of its slip. Each fund (the church and each ministry) has its own balance. Check each slip against the bank statement.'
+          : can('ministry.finance') ? 'The money of your ministry: every deposit and payment recorded for it, with the slip, and the balance.' : 'The bank deposits and payments you recorded, with their slips.',
+        canNew: false, buttons: can_rec ? '<button class="btn btn--primary btn--sm" data-rec="In">+ Record a deposit</button><button class="btn btn--ghost btn--sm" data-rec="Out">+ Record a payment</button>' : '',
+        top: fb.funds.length ? fundCards(fb.funds, fb.total) + (fundF !== undefined ? '<div class="drill-bar">' + ic('layers') + '<span>Showing <b>' + esc(fundF ? minName(fundF) : 'General church') + '</b> only</span><button class="btn btn--ghost btn--sm" data-allfunds>All funds</button></div>' : '') : '',
+        prefilter: fundF !== undefined ? function (r) { return String(r.MinistryID || '') === fundF; } : null,
+        after: function () { view.addEventListener('click', function (e) {
+          var rb = e.target.closest('[data-rec]'); if (rb) recordSlip(rb.getAttribute('data-rec'));
+          var fc = e.target.closest('[data-fund]'); if (fc) { S.bankFund = fc.getAttribute('data-fund'); rerender(); }
+          if (e.target.closest('[data-allfunds]')) rerender();
+        }); } });
+    });
+  }
+  function recordSlip(dir, preset) {
+    preset = preset || {};
+    var opts = function (d) { return (d === 'Out' ? L('bankOutTypes') : L('bankInTypes')).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join(''); };
+    var funds = '<option value="">General church</option>' + L('ministries').map(function (m) { return '<option value="' + esc(m.id) + '"' + (preset.MinistryID === m.id ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('');
+    var m = modal('<form novalidate class="slip-form"><div class="modal-head"><h2 class="modal-title">Record a bank slip</h2><button type="button" class="icon-btn" data-close aria-label="Close">' + ic('close') + '</button></div>' +
+      '<p class="form-error alert alert--error" hidden></p>' +
+      '<div class="seg seg--wide" role="radiogroup"><button type="button" class="seg-btn" data-dir="In">Money in (deposit)</button><button type="button" class="seg-btn" data-dir="Out">Money out (payment)</button></div>' +
+      '<div class="form-grid">' +
+      '<div class="form-group"><label>Date on the slip *</label><input class="form-control" type="date" name="Date" value="' + today() + '" max="' + today() + '" /></div>' +
+      '<div class="form-group"><label data-l-type>What was it? *</label><select class="form-control" name="Type"></select></div>' +
+      '<div class="form-group"><label>Whose money is it? *</label><select class="form-control" name="MinistryID">' + funds + '</select></div>' +
+      '<div class="form-group"><label data-l-by>Deposited by (full name) *</label><input class="form-control" name="DepositedBy" value="' + esc((S.me.name || '').replace(/^Demo /, '')) + '" autocomplete="name" /></div>' +
+      '<div class="form-group"><label>Amount on the slip (R) *</label><input class="form-control" type="number" step="0.01" min="0" inputmode="decimal" name="Amount" /></div>' +
+      '<div class="form-group"><label>Type the amount again *</label><input class="form-control" type="number" step="0.01" min="0" inputmode="decimal" name="AmountConfirm" autocomplete="off" /><small class="match-note" data-match></small></div>' +
+      '<div class="form-group full"><label>Reference on the slip *</label><input class="form-control" name="Reference" maxlength="80" placeholder="e.g. Offering 7 Dec, or Youth fundraising" /></div>' +
+      '<div class="form-group full" data-only-in><details class="reject-box"><summary>Did the machine reject any notes?</summary><div class="form-grid">' +
+        '<div class="form-group"><label>Amount rejected (R)</label><input class="form-control" type="number" step="0.01" min="0" name="Rejected" placeholder="0.00" /></div>' +
+        '<div class="form-group"><label>What happened to it?</label><input class="form-control" name="RejectNote" placeholder="e.g. Given to the treasurer as petty cash" /></div></div><p class="small-note" data-counted></p></details></div>' +
+      '<div class="form-group full"><label>Description (optional)</label><textarea class="form-control" name="Description" rows="2" maxlength="500"></textarea></div>' +
+      '<div class="form-group full"><label>Photo or screenshot of the slip *</label><label class="slip-drop"><input type="file" name="slip" accept="image/*,.pdf" /><span data-slip-label>' + ic('upload') + ' Take a photo or choose the slip (JPG, PNG or PDF, up to 10 MB)</span></label><img class="slip-preview" alt="" hidden /></div>' +
+      '<label class="choice full"><input type="checkbox" name="SlipMatches" /> The amount I typed is exactly the amount on the slip.</label>' +
+      '<label class="choice full" data-dup hidden><input type="checkbox" name="confirmDuplicate" /> This is a different slip (not recorded before).</label>' +
+      '</div><div class="modal-actions"><button type="button" class="btn btn--ghost" data-close>Cancel</button><button class="btn btn--primary">Save the slip</button></div></form>');
+    var f = $('form', m.el), er = $('.form-error', m.el);
+    var setDir = function (d) { dir = d; $$('[data-dir]', m.el).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-dir') === d); });
+      f.Type.innerHTML = opts(d); $('[data-l-by]', m.el).textContent = (d === 'Out' ? 'Paid by' : 'Deposited by') + ' (full name) *'; $('[data-only-in]', m.el).hidden = d === 'Out'; };
+    setDir(dir === 'Out' ? 'Out' : 'In');
+    if (preset.Type) f.Type.value = preset.Type;
+    m.el.addEventListener('click', function (e) { var b = e.target.closest('[data-dir]'); if (b) setDir(b.getAttribute('data-dir')); });
+    var check = function () {
+      var a = f.Amount.value, c = f.AmountConfirm.value, n = $('[data-match]', m.el);
+      n.textContent = !c ? '' : Math.round(a * 100) === Math.round(c * 100) ? '✓ Amounts match' : 'The amounts do not match'; n.className = 'match-note ' + (!c ? '' : Math.round(a * 100) === Math.round(c * 100) ? 'ok' : 'bad');
+      var rj = Number(f.Rejected.value || 0); $('[data-counted]', m.el).textContent = rj && a ? 'Counted ' + money(Number(a) + rj) + ' = deposited ' + money(a) + ' + rejected ' + money(rj) + ' (petty cash).' : '';
+    };
+    m.el.addEventListener('input', check);
+    var file = null;
+    f.slip.addEventListener('change', function () {
+      file = f.slip.files[0] || null; var pv = $('.slip-preview', m.el);
+      if (file && file.size > UPLOAD_MAX) { file = null; f.slip.value = ''; er.textContent = 'The photo is larger than 10 MB. Take it again at a lower size.'; er.hidden = false; return; }
+      $('[data-slip-label]', m.el).innerHTML = file ? ic('check') + ' ' + esc(file.name) + ' (' + fsize(file.size) + ')' : ic('upload') + ' Take a photo or choose the slip';
+      if (file && /^image\//.test(file.type)) { pv.src = URL.createObjectURL(file); pv.hidden = false; } else pv.hidden = true;
+    });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); er.hidden = true;
+      var msg = !f.Amount.value ? 'Enter the amount on the slip.' : Math.round(f.Amount.value * 100) !== Math.round(f.AmountConfirm.value * 100) ? 'The two amounts do not match. Type the amount exactly as on the slip, twice.'
+        : !file ? 'Add the photo or screenshot of the slip.' : !f.SlipMatches.checked ? 'Tick the box to confirm the amount matches the slip.' : '';
+      if (msg) { er.textContent = msg; er.hidden = false; er.scrollIntoView({ block: 'center' }); return; }
+      var btn = $('button.btn--primary', m.el); btn.disabled = true; btn.textContent = 'Saving…';
+      var ext = (file.name.split('.').pop() || '').toLowerCase(), name = /^(png|jpe?g|webp|heic|pdf)$/.test(ext) ? file.name : 'slip.' + ((file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg'));
+      readB64(file).then(function (b64) {
+        return api('recordBankTx', { name: name, data: b64, confirmDuplicate: f.confirmDuplicate.checked, tx: { Direction: dir, Date: f.Date.value, Type: f.Type.value, MinistryID: f.MinistryID.value, DepositedBy: f.DepositedBy.value, Amount: f.Amount.value,
+          AmountConfirm: f.AmountConfirm.value, Reference: f.Reference.value, Description: f.Description.value, Rejected: dir === 'In' ? f.Rejected.value : '', RejectNote: f.RejectNote.value, SlipMatches: f.SlipMatches.checked } });
+      }).then(function (r) { m.close(); invalidate('banking'); toast('Saved ' + r.id + ' with the slip'); go('#/banking/' + r.id); },
+        function (x) { btn.disabled = false; btn.textContent = 'Save the slip'; er.textContent = x.message; er.hidden = false; if (x.code === 'duplicate') $('[data-dup]', m.el).hidden = false; er.scrollIntoView({ block: 'center' }); });
+    });
   }
   function documentsPage() {
     return listPage('documents', { intro: 'Church documents in private Google Drive folders. Confidential and finance documents only show for people with that access.', canNew: false,
@@ -1021,7 +1151,7 @@
   /* ---------------- router ---------------- */
   var ROUTES = {
     dashboard: [dashboard, 'dashboard.view'], applications: [applicationsPage, 'applications.view'], members: [membersPage, ['members.view', 'ministry.lead']], ministries: [ministriesPage, ['ministries.view', 'ministry.lead']],
-    events: ['events', ['events.view', 'ministry.lead']], tasks: [tasksPage, ['events.view', 'ministry.lead']], income: [incomePage, 'finance.view'], deposits: [depositsPage, 'finance.view'],
+    events: ['events', ['events.view', 'ministry.lead']], tasks: [tasksPage, ['events.view', 'ministry.lead']], income: [incomePage, 'finance.view'], deposits: [depositsPage, 'finance.view'], banking: [bankingPage, ['finance.view', 'banking.record', 'ministry.finance']],
     expenses: [expensesPage, ['finance.view', 'expenses.request']], journal: [journalPage, 'finance.view'], budgets: ['budgets', 'finance.view'], accounts: ['accounts', 'finance.view'],
     documents: [documentsPage, 'documents.view'], reports: [reportsPage, 'reports.view'], team: [teamPage, 'users.view'], activity: [activityPage, 'audit.view'], settings: [settingsPage, 'settings.view'], account: [accountPage, null],
   };
@@ -1043,7 +1173,7 @@
     var p = id && ENTITY_ROUTE[name] ? detailPage(ENTITY_ROUTE[name], id) : typeof r[0] === 'function' ? r[0](id) : listPage(r[0], { intro: INTRO[r[0]] });
     Promise.resolve(p).then(function () { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }).catch(function (e) { view.innerHTML = '<div class="empty">' + ic('info') + '<p>' + esc(e.message || 'Could not load this page.') + '</p><a class="btn btn--ghost btn--sm" href="#/dashboard">Back to the dashboard</a></div>'; });
   }
-  var ENTITY_ROUTE = { applications: 'applications', members: 'members', ministries: 'ministries', events: 'events', tasks: 'tasks', income: 'income', deposits: 'deposits', expenses: 'expenses', journal: 'journal', budgets: 'budgets', accounts: 'accounts', documents: 'documents' };
+  var ENTITY_ROUTE = { applications: 'applications', members: 'members', ministries: 'ministries', events: 'events', tasks: 'tasks', income: 'income', deposits: 'deposits', banking: 'banking', expenses: 'expenses', journal: 'journal', budgets: 'budgets', accounts: 'accounts', documents: 'documents' };
 
   /* ---------------- start ---------------- */
   S.listState = {};

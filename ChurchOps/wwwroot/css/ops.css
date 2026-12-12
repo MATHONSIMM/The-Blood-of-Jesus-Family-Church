@@ -663,3 +663,32 @@ button.kpi{border:0;text-align:left;font:inherit;cursor:pointer;border-radius:va
 .ms-date{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:10px;background:#fef2f2;color:#7f1d1d;line-height:1}
 .ms-date b{font:800 1.05rem var(--head)}.ms-date small{font-size:.66rem;text-transform:uppercase;color:#a16207!important}
 :root[data-theme="dark"] .ms-date{background:rgba(220,38,38,.16);color:#fecaca}
+
+/* bank slips and funds */
+.fund-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px}
+.fund-card{--tag:#b91c1c;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);border-top:4px solid var(--tag);background:var(--surface);color:var(--text);text-align:left;font:inherit;cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.fund-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);color:var(--text)}
+.fund-card small{color:var(--text-3);font-size:.8rem;font-weight:600}
+.fund-card b{font:800 1.3rem/1.2 var(--head)}
+.fund-card span{font-size:.78rem;color:var(--text-3)}
+.fund-card--total{background:linear-gradient(135deg,#7f1d1d,#b91c1c);border:0;color:#fff;cursor:default}
+.fund-card--total small,.fund-card--total span{color:#fde2e2}.fund-card--total:hover{transform:none;box-shadow:none;color:#fff}
+.fund-grid--dash{margin:0}
+.fund-section{border-top:4px solid var(--tag,#b91c1c);margin:0 0 18px}
+.dir{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600}
+.dir--in{background:#dcfce7;color:#166534}.dir--out{background:#fee2e2;color:#991b1b}
+:root[data-theme="dark"] .dir--in{background:rgba(22,163,74,.2);color:#86efac}:root[data-theme="dark"] .dir--out{background:rgba(220,38,38,.2);color:#fecaca}
+.amt-in{color:#15803d}.amt-out{color:#b91c1c}
+:root[data-theme="dark"] .amt-in{color:#86efac}:root[data-theme="dark"] .amt-out{color:#fca5a5}
+.seg--wide{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 16px}
+.seg--wide .seg-btn{padding:10px;font-weight:600}
+.slip-drop{display:flex;align-items:center;justify-content:center;min-height:74px;padding:14px;border:2px dashed var(--line);border-radius:12px;background:var(--surface-2);cursor:pointer;text-align:center;color:var(--text-2)}
+.slip-drop:hover{border-color:#b91c1c}
+.slip-drop input{position:absolute;opacity:0;width:1px;height:1px}
+.slip-preview{display:block;max-height:220px;max-width:100%;margin-top:10px;border-radius:10px;border:1px solid var(--line)}
+.slip-img{display:block;max-width:100%;max-height:560px;margin-bottom:12px;border-radius:12px;border:1px solid var(--line)}
+.match-note{display:block;margin-top:4px;font-size:.8rem}.match-note.ok{color:#15803d}.match-note.bad{color:#b91c1c}
+.reject-box{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface-2)}
+.reject-box summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.reject-box .form-grid{margin-top:10px}
+.slip-form .choice{display:flex;gap:8px;align-items:flex-start;margin-top:4px}

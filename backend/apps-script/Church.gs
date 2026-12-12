@@ -227,6 +227,7 @@ function view_(name, r, user) {
   if (name === 'deposits') Object.assign(o, depositMoney_(r));
   if (name === 'tasks') o.Overdue = o.Status !== 'Done' && !!o.Due && day_(o.Due) < startOfToday_();
   if (name === 'expenses') o.Mine = !!user && String(r.Requester).toLowerCase() === user.Email;
+  if (name === 'banking') { o.Mine = !!user && String(r.RecordedBy).toLowerCase() === user.Email; o.Fund = r.MinistryID ? '' : GENERAL_FUND; o.HasProof = !!r.ProofFileID; }
   return o;
 }
 function startOfToday_() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -301,6 +302,7 @@ function saveRecord_(b) {
   if (name === 'journal') throw userError_('Journal entries are posted by income, deposits and expenses, or as an adjustment. They are never edited.');
   const d = b.data || {};
   const id = String(d.id || (e.prefix ? d[e.id] : '') || '');
+  if (name === 'banking' && !id) throw userError_('Record bank deposits and payments with the slip, using "Record a deposit or payment".');
   const existing = id ? mustFindScoped_(user, e, id) : null;
   if (!canEditRecord_(user, name, existing)) throw userError_('You do not have access to change this.', 'forbidden');
   const clean = {};
@@ -411,7 +413,7 @@ function deleteRecord_(b) {
   const user = requireUser_(b.token);
   if (!canView_(user, e)) throw userError_('You do not have access to delete records.', 'forbidden');
   const r = mustFindScoped_(user, e, b.id);
-  if (['income', 'deposits', 'journal'].indexOf(name) !== -1) throw userError_('Finance records are never deleted. Reverse the entry instead, so the history stays complete.');
+  if (['income', 'deposits', 'journal', 'banking'].indexOf(name) !== -1) throw userError_('Finance records are never deleted. Reverse the entry instead, so the history stays complete.');
   if (name === 'expenses' && ['Approved', 'Paid'].indexOf(r.Status) !== -1) throw userError_('Approved and paid expenses stay on record.');
   const ownDraft = (name === 'expenses' && r.Status === 'Draft' && String(r.Requester).toLowerCase() === user.Email) || (name === 'tasks' && String(r.CreatedBy) === user.Email);
   const leaderLink = name === 'ministryMembers' && canEditRecord_(user, name, r);
@@ -596,6 +598,13 @@ function ministryStats_(b) {
     gender: count('Gender', GENDERS), ageGroups: ages, marital: count('MaritalStatus', MARITAL), education: count('Education'), employment: count('Employment', EMPLOYMENT),
     jobSeeking: members.filter(m => m.JobSeeking === 'Yes').length, support, growth, upcoming,
     canManage: can_(user, 'ministry.members') || can_(user, 'ministries.manage'),
+    fund: (() => {
+      if (visibleFunds_(user).ids.indexOf(min.MinistryID) === -1) return null;
+      const f = fundBalances_({ token: b.token }).funds.find(x => x.id === min.MinistryID);
+      const recent = readTable_('BankTransactions').filter(t => t.MinistryID === min.MinistryID).sort((x, y) => day_(y.Date) - day_(x.Date)).slice(0, 8)
+        .map(t => ({ id: t.TxID, date: ymd_(t.Date), dir: t.Direction, type: t.Type, amount: num_(t.Amount), ref: String(t.Reference).replace(/^'/, ''), by: String(t.DepositedBy).replace(/^'/, ''), status: t.Status }));
+      return Object.assign({}, f, { recent });
+    })(),
   };
 }
 
@@ -766,6 +775,7 @@ function lists_() {
     relations: RELATIONS, ministryStatuses: MINISTRY_STATUSES, ministryRoles: MINISTRY_ROLES, linkStatuses: LINK_STATUSES, incomeCategories: INCOME_CATEGORIES, payMethods: PAY_METHODS,
     incomeStatuses: INCOME_STATUSES, depositStatuses: DEPOSIT_STATUSES, expenseCategories: EXPENSE_CATEGORIES, expenseStatuses: EXPENSE_STATUSES, accountTypes: ACCOUNT_TYPES,
     eventCategories: EVENT_CATEGORIES, eventStatuses: EVENT_STATUSES, taskStatuses: TASK_STATUSES, priorities: PRIORITIES, docCategories: DOC_CATEGORIES, journalStatuses: JOURNAL_STATUSES,
+    bankInTypes: BANK_IN_TYPES, bankOutTypes: BANK_OUT_TYPES, bankStatuses: BANK_STATUSES,
     bankAccounts: String(setting_('bank_accounts')).split(',').map(x => x.trim()).filter(Boolean), ministries };
 }
 
@@ -831,6 +841,14 @@ function dashboard_(b) {
   } else if (C('expenses.request')) {
     const mine = readTable_('Expenses').filter(x => String(x.Requester).toLowerCase() === user.Email);
     out.myExpenses = EXPENSE_STATUSES.map(s => ({ status: s, n: mine.filter(x => x.Status === s).length })).filter(x => x.n);
+  }
+  if (C('finance.view') || C('ministry.finance') || C('banking.record')) {
+    const fb = fundBalances_({ token: b.token });
+    if (fb.funds.length) { out.funds = fb.funds.map(f => ({ id: f.id, name: f.name, color: f.color, balance: f.balance, moneyIn: f.moneyIn, moneyOut: f.moneyOut, pending: f.pending, last: f.last })); out.fundTotal = fb.total; }
+    const txs = readTable_('BankTransactions');
+    if (C('finance.reconcile')) { const toCheck = txs.filter(t => t.Status === 'Submitted' && String(t.RecordedBy).toLowerCase() !== user.Email); if (toCheck.length) out.attention.push({ kind: 'banking', text: toCheck.length + ' bank slip' + (toCheck.length === 1 ? '' : 's') + ' to check against the bank statement', href: '#/banking' }); }
+    const myQ = txs.filter(t => t.Status === 'Queried' && String(t.RecordedBy).toLowerCase() === user.Email); if (myQ.length) out.attention.push({ kind: 'banking', text: 'The treasurer has a question about ' + myQ.length + ' of your bank slips', href: '#/banking' });
+    if (C('banking.record') && !C('finance.view')) out.kpis.mySlips = txs.filter(t => String(t.RecordedBy).toLowerCase() === user.Email && t.Status !== 'Reversed').length;
   }
   if (C('audit.view')) out.activity = readTail_('Activity', 12).reverse().map(a => ({ time: iso_(a.Time), actor: namesMap_(user)[a.Actor] || a.Actor, action: a.Action, target: a.Target, details: a.Details }));
   return out;

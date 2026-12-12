@@ -1,4 +1,4 @@
-/* The Blood of Jesus Family Church: Church Operations Centre backend (by M-Tech Business Solutions), built 2026-12-11 from Vendor.gs, Security.gs, Core.gs, Church.gs, Seed.gs, Files.gs.
+/* The Blood of Jesus Family Church: Church Operations Centre backend (by M-Tech Business Solutions), built 2026-12-12 from Vendor.gs, Security.gs, Core.gs, Church.gs, Banking.gs, Seed.gs, Files.gs.
    Paste this whole file into Code.gs in the Apps Script editor (replace everything), save, run setup and setupFolders,
    then Deploy > Manage deployments > Edit > New version. Steps: backend/SETUP.md. */
 
@@ -51,6 +51,8 @@ const PERM_CATALOG = [
   { id: 'events.view', kind: 'tab', group: 'Events', label: 'Events and programmes', help: 'Church calendar, programmes and tasks.' },
   { id: 'documents.view', kind: 'tab', group: 'Documents', label: 'Documents', help: 'The document repository (not confidential files).' },
   { id: 'finance.view', kind: 'tab', group: 'Finance', label: 'Finance', help: 'Income, deposits, expenses, journal and finance reports.' },
+  { id: 'banking.record', kind: 'action', group: 'Finance', label: 'Record bank deposits and payments', help: 'Capture a bank deposit or payment with a photo of the slip. Sees the slips they recorded.' },
+  { id: 'ministry.finance', kind: 'action', group: 'Finance', label: 'See own ministry money', help: 'Fund balance and bank slips of the ministries this person leads (chairperson or ministry treasurer).' },
   { id: 'reports.view', kind: 'tab', group: 'Reports', label: 'Reports', help: 'Membership, ministry and event reports (finance reports need finance access).' },
   { id: 'audit.view', kind: 'tab', group: 'Administration', label: 'Activity log', help: 'Who did what, when.' },
   { id: 'users.view', kind: 'tab', group: 'Administration', label: 'Users and access', help: 'Accounts, roles and ministry access.' },
@@ -75,7 +77,7 @@ const PERM_CATALOG = [
   { id: 'data.erase', kind: 'action', group: 'Administration', label: 'Delete records', help: 'Delete records (POPIA requests, mistakes). Finance entries are reversed, not deleted.' },
 ];
 const ALL_PERMS = PERM_CATALOG.map(p => p.id);
-const FINANCE_PERMS = ['finance.view', 'income.record', 'deposits.record', 'expenses.approve', 'expenses.pay', 'finance.reconcile'];
+const FINANCE_PERMS = ['finance.view', 'income.record', 'deposits.record', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'banking.record', 'ministry.finance'];
 /** Holding any of these means the account must use an authenticator app. */
 const PRIVILEGED_PERMS = ['users.manage', 'profiles.manage', 'settings.manage', 'data.erase', 'finance.view', 'members.sensitive'];
 
@@ -89,11 +91,15 @@ const BUILTIN_PROFILES = [
     perms: ['dashboard.view', 'applications.view', 'members.view', 'ministries.view', 'events.view', 'documents.view', 'finance.view', 'reports.view',
       'members.edit', 'ministry.members', 'events.edit', 'documents.edit', 'expenses.request', 'expenses.approve'] },
   { id: 'treasurer', name: 'Treasurer', description: 'Finance dashboard, income, deposits, expenses, reconciliation and finance reports.',
-    perms: ['dashboard.view', 'finance.view', 'reports.view', 'events.view', 'documents.view', 'income.record', 'deposits.record', 'expenses.request', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'documents.edit'] },
+    perms: ['dashboard.view', 'finance.view', 'reports.view', 'events.view', 'documents.view', 'income.record', 'deposits.record', 'banking.record', 'expenses.request', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'documents.edit'] },
   { id: 'finance_officer', name: 'Finance Officer', description: 'Captures income and deposits and processes payments. Cannot approve expenses.',
-    perms: ['dashboard.view', 'finance.view', 'reports.view', 'income.record', 'deposits.record', 'expenses.request', 'expenses.pay', 'documents.edit', 'documents.view'] },
-  { id: 'ministry_leader', name: 'Ministry Leader', description: 'Dashboard, members and events of their own ministries only. Can request expenses.',
-    perms: ['dashboard.view', 'ministry.lead', 'ministry.members', 'events.view', 'documents.view', 'documents.edit', 'reports.view', 'expenses.request'] },
+    perms: ['dashboard.view', 'finance.view', 'reports.view', 'income.record', 'deposits.record', 'banking.record', 'expenses.request', 'expenses.pay', 'documents.edit', 'documents.view'] },
+  { id: 'ministry_leader', name: 'Ministry Leader / Chairperson', description: 'Dashboard, members, events and the money (fund balance and bank slips) of their own ministries only. Can request expenses.',
+    perms: ['dashboard.view', 'ministry.lead', 'ministry.members', 'ministry.finance', 'events.view', 'documents.view', 'documents.edit', 'reports.view', 'expenses.request'] },
+  { id: 'ministry_treasurer', name: 'Ministry Treasurer', description: 'Records bank deposits and payments with slips, and sees the fund balance and slips of their own ministries. Can request expenses (claims).',
+    perms: ['dashboard.view', 'ministry.finance', 'banking.record', 'expenses.request', 'reports.view'] },
+  { id: 'deposit_recorder', name: 'Offering Counter / Deposit Recorder', description: 'Records the bank deposits they make (date, amount, who deposited, slip photo). Sees only the slips they recorded.',
+    perms: ['dashboard.view', 'banking.record'] },
   { id: 'ministry_assistant', name: 'Ministry Assistant', description: 'Views their ministries\' dashboard, members and events. No changes to membership.',
     perms: ['dashboard.view', 'ministry.lead', 'events.view', 'documents.view'] },
   { id: 'registrations', name: 'Registration Administrator', description: 'Reviews online membership applications and keeps member records up to date.',
@@ -477,6 +483,7 @@ const TABS = {
   Ministries: ['MinistryID', 'Created', 'Name', 'Description', 'Leader', 'MinAge', 'MaxAge', 'Status', 'Color', 'Updated', 'Demo'],
   MinistryMembers: ['LinkID', 'Created', 'MinistryID', 'MemberID', 'Role', 'Status', 'Joined', 'Left', 'Updated', 'Demo'],
   Income: ['IncomeID', 'Created', 'Date', 'Category', 'Amount', 'Method', 'Service', 'EventID', 'MemberID', 'Description', 'Status', 'DepositID', 'CapturedBy', 'Reverses', 'Updated', 'Demo'],
+  BankTransactions: ['TxID', 'Created', 'Date', 'Direction', 'Type', 'MinistryID', 'Amount', 'Rejected', 'Counted', 'RejectNote', 'DepositedBy', 'Reference', 'Description', 'BankAccount', 'ProofFileID', 'ProofName', 'ProofUploadedAt', 'Status', 'RecordedBy', 'VerifiedBy', 'VerifiedAt', 'QueryNote', 'JournalID', 'Demo'],
   Deposits: ['DepositID', 'Created', 'Date', 'BankAccount', 'Amount', 'Reference', 'IncomeIDs', 'Status', 'ProofFileID', 'ProofName', 'StatementDate', 'StatementAmount',
     'ReconciledBy', 'ReconciledAt', 'Notes', 'RecordedBy', 'Updated', 'Demo'],
   Expenses: ['ExpenseID', 'Created', 'Date', 'Category', 'Description', 'Amount', 'Requester', 'MinistryID', 'EventID', 'BudgetRef', 'Status', 'SubmittedAt', 'ReviewedBy',
@@ -901,7 +908,7 @@ function saveUser_(b) {
   let ministries = Array.isArray(b.ministries) ? b.ministries.map(String) : (target ? ministriesOf_(target) : []);
   const knownMin = readTable_('Ministries').map(m => m.MinistryID);
   ministries = ministries.filter((x, i) => knownMin.indexOf(x) !== -1 && ministries.indexOf(x) === i);
-  if (perms.indexOf('ministry.lead') !== -1 && perms.indexOf('ministries.view') === -1 && !ministries.length) throw userError_('Choose the ministries this person leads or assists.');
+  if ((perms.indexOf('ministry.lead') !== -1 && perms.indexOf('ministries.view') === -1 || perms.indexOf('ministry.finance') !== -1 && perms.indexOf('finance.view') === -1) && !ministries.length) throw userError_('Choose the ministries this person leads or assists.');
   const temp = b.tempPassword ? checkPassword_(b.tempPassword) : '';
   if (!target && Array.isArray(b.profiles) && !temp) throw userError_('Set a temporary password for the new employee.');
   const tier = tierFor_(perms);
@@ -1389,6 +1396,7 @@ function view_(name, r, user) {
   if (name === 'deposits') Object.assign(o, depositMoney_(r));
   if (name === 'tasks') o.Overdue = o.Status !== 'Done' && !!o.Due && day_(o.Due) < startOfToday_();
   if (name === 'expenses') o.Mine = !!user && String(r.Requester).toLowerCase() === user.Email;
+  if (name === 'banking') { o.Mine = !!user && String(r.RecordedBy).toLowerCase() === user.Email; o.Fund = r.MinistryID ? '' : GENERAL_FUND; o.HasProof = !!r.ProofFileID; }
   return o;
 }
 function startOfToday_() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -1463,6 +1471,7 @@ function saveRecord_(b) {
   if (name === 'journal') throw userError_('Journal entries are posted by income, deposits and expenses, or as an adjustment. They are never edited.');
   const d = b.data || {};
   const id = String(d.id || (e.prefix ? d[e.id] : '') || '');
+  if (name === 'banking' && !id) throw userError_('Record bank deposits and payments with the slip, using "Record a deposit or payment".');
   const existing = id ? mustFindScoped_(user, e, id) : null;
   if (!canEditRecord_(user, name, existing)) throw userError_('You do not have access to change this.', 'forbidden');
   const clean = {};
@@ -1573,7 +1582,7 @@ function deleteRecord_(b) {
   const user = requireUser_(b.token);
   if (!canView_(user, e)) throw userError_('You do not have access to delete records.', 'forbidden');
   const r = mustFindScoped_(user, e, b.id);
-  if (['income', 'deposits', 'journal'].indexOf(name) !== -1) throw userError_('Finance records are never deleted. Reverse the entry instead, so the history stays complete.');
+  if (['income', 'deposits', 'journal', 'banking'].indexOf(name) !== -1) throw userError_('Finance records are never deleted. Reverse the entry instead, so the history stays complete.');
   if (name === 'expenses' && ['Approved', 'Paid'].indexOf(r.Status) !== -1) throw userError_('Approved and paid expenses stay on record.');
   const ownDraft = (name === 'expenses' && r.Status === 'Draft' && String(r.Requester).toLowerCase() === user.Email) || (name === 'tasks' && String(r.CreatedBy) === user.Email);
   const leaderLink = name === 'ministryMembers' && canEditRecord_(user, name, r);
@@ -1758,6 +1767,13 @@ function ministryStats_(b) {
     gender: count('Gender', GENDERS), ageGroups: ages, marital: count('MaritalStatus', MARITAL), education: count('Education'), employment: count('Employment', EMPLOYMENT),
     jobSeeking: members.filter(m => m.JobSeeking === 'Yes').length, support, growth, upcoming,
     canManage: can_(user, 'ministry.members') || can_(user, 'ministries.manage'),
+    fund: (() => {
+      if (visibleFunds_(user).ids.indexOf(min.MinistryID) === -1) return null;
+      const f = fundBalances_({ token: b.token }).funds.find(x => x.id === min.MinistryID);
+      const recent = readTable_('BankTransactions').filter(t => t.MinistryID === min.MinistryID).sort((x, y) => day_(y.Date) - day_(x.Date)).slice(0, 8)
+        .map(t => ({ id: t.TxID, date: ymd_(t.Date), dir: t.Direction, type: t.Type, amount: num_(t.Amount), ref: String(t.Reference).replace(/^'/, ''), by: String(t.DepositedBy).replace(/^'/, ''), status: t.Status }));
+      return Object.assign({}, f, { recent });
+    })(),
   };
 }
 
@@ -1928,6 +1944,7 @@ function lists_() {
     relations: RELATIONS, ministryStatuses: MINISTRY_STATUSES, ministryRoles: MINISTRY_ROLES, linkStatuses: LINK_STATUSES, incomeCategories: INCOME_CATEGORIES, payMethods: PAY_METHODS,
     incomeStatuses: INCOME_STATUSES, depositStatuses: DEPOSIT_STATUSES, expenseCategories: EXPENSE_CATEGORIES, expenseStatuses: EXPENSE_STATUSES, accountTypes: ACCOUNT_TYPES,
     eventCategories: EVENT_CATEGORIES, eventStatuses: EVENT_STATUSES, taskStatuses: TASK_STATUSES, priorities: PRIORITIES, docCategories: DOC_CATEGORIES, journalStatuses: JOURNAL_STATUSES,
+    bankInTypes: BANK_IN_TYPES, bankOutTypes: BANK_OUT_TYPES, bankStatuses: BANK_STATUSES,
     bankAccounts: String(setting_('bank_accounts')).split(',').map(x => x.trim()).filter(Boolean), ministries };
 }
 
@@ -1993,6 +2010,14 @@ function dashboard_(b) {
   } else if (C('expenses.request')) {
     const mine = readTable_('Expenses').filter(x => String(x.Requester).toLowerCase() === user.Email);
     out.myExpenses = EXPENSE_STATUSES.map(s => ({ status: s, n: mine.filter(x => x.Status === s).length })).filter(x => x.n);
+  }
+  if (C('finance.view') || C('ministry.finance') || C('banking.record')) {
+    const fb = fundBalances_({ token: b.token });
+    if (fb.funds.length) { out.funds = fb.funds.map(f => ({ id: f.id, name: f.name, color: f.color, balance: f.balance, moneyIn: f.moneyIn, moneyOut: f.moneyOut, pending: f.pending, last: f.last })); out.fundTotal = fb.total; }
+    const txs = readTable_('BankTransactions');
+    if (C('finance.reconcile')) { const toCheck = txs.filter(t => t.Status === 'Submitted' && String(t.RecordedBy).toLowerCase() !== user.Email); if (toCheck.length) out.attention.push({ kind: 'banking', text: toCheck.length + ' bank slip' + (toCheck.length === 1 ? '' : 's') + ' to check against the bank statement', href: '#/banking' }); }
+    const myQ = txs.filter(t => t.Status === 'Queried' && String(t.RecordedBy).toLowerCase() === user.Email); if (myQ.length) out.attention.push({ kind: 'banking', text: 'The treasurer has a question about ' + myQ.length + ' of your bank slips', href: '#/banking' });
+    if (C('banking.record') && !C('finance.view')) out.kpis.mySlips = txs.filter(t => String(t.RecordedBy).toLowerCase() === user.Email && t.Status !== 'Reversed').length;
   }
   if (C('audit.view')) out.activity = readTail_('Activity', 12).reverse().map(a => ({ time: iso_(a.Time), actor: namesMap_(user)[a.Actor] || a.Actor, action: a.Action, target: a.Target, details: a.Details }));
   return out;
@@ -2107,6 +2132,175 @@ function churchSetup_() {
     withLock_(() => { const sh = sheet_('Accounts'); DEFAULT_ACCOUNTS.forEach(a => sh.appendRow([a[0], now, a[1], a[2], a[3], 'Active', ''])); });
   }
 }
+
+/* ======================= Banking.gs ======================= */
+/* =====================================================================
+ * Bank deposits and payments with the slip (proof of payment)
+ *
+ * How the church works: after the service the offering is counted, someone takes it to the bank,
+ * and comes back with a deposit slip. Notes the machine rejects stay behind as petty cash.
+ * Every bank movement (money in or out) is recorded here by the person who made it:
+ * date, who deposited/paid, fund (general church or a ministry), type, reference,
+ * the amount typed twice exactly as on the slip, and a photo of the slip.
+ * The photo goes to Drive: Church Operations Files/Finance/Bank slips/<Money in|Money out>/<yyyy-mm>.
+ * Each fund (the church and each ministry) then has its own balance, and the chairperson and treasurer
+ * of a ministry see their own fund and slips. The treasurer checks each slip against the bank statement.
+ * ===================================================================== */
+
+const BANK_IN_TYPES = ['Offering', 'Tithes', 'Fundraising', 'Donation', 'Thanksgiving', 'Special contribution', 'Building fund', 'Other money in'];
+const BANK_OUT_TYPES = ['Payment', 'Ministry claim', 'Utilities', 'Transport', 'Catering', 'Equipment', 'Bank charges', 'Other money out'];
+const BANK_STATUSES = ['Submitted', 'Verified', 'Queried', 'Reversed'];
+const BANK_IN_CATEGORY = { 'Offering': 'Offerings', 'Tithes': 'Tithes', 'Fundraising': 'Fundraising', 'Donation': 'Donations', 'Thanksgiving': 'Thanksgiving',
+  'Special contribution': 'Special contributions', 'Building fund': 'Building fund', 'Other money in': 'Other income' };
+const BANK_OUT_CATEGORY = { 'Payment': 'Other expenses', 'Ministry claim': 'Ministry activities', 'Utilities': 'Utilities', 'Transport': 'Transport', 'Catering': 'Catering',
+  'Equipment': 'Equipment', 'Bank charges': 'Bank charges', 'Other money out': 'Other expenses' };
+const GENERAL_FUND = 'General church';
+
+ENTITIES.banking = { tab: 'BankTransactions', id: 'TxID', prefix: 'TX-', view: ['finance.view', 'banking.record', 'ministry.finance'], edit: 'finance.reconcile',
+  title: r => r.TxID + ' ' + (r.Direction === 'Out' ? 'out ' : 'in ') + zar_(r.Amount),
+  scope: u => can_(u, 'finance.view') ? null : (mins => r => String(r.RecordedBy).toLowerCase() === u.Email || (can_(u, 'ministry.finance') && !!r.MinistryID && mins.indexOf(String(r.MinistryID)) !== -1))(ministriesOf_(u)),
+  fields: { Date: ['date', { req: 1, lock: 1 }], Direction: ['enum', { opts: ['In', 'Out'], lock: 1 }], Type: ['text', { lock: 1 }], MinistryID: ['ref', { to: 'ministries', lock: 1 }],
+    Amount: ['money', { req: 1, lock: 1 }], DepositedBy: ['text', { max: 80, lock: 1 }], Reference: ['text', { max: 80 }], Description: ['long', { max: 500 }] } };
+
+function bankFundName_(ministryId, names) { return ministryId ? (names[ministryId] || ministryId) : GENERAL_FUND; }
+function ministryNames_() { const m = {}; readTable_('Ministries').forEach(x => { m[x.MinistryID] = String(x.Name).replace(/^'/, ''); }); return m; }
+function cents_(v) { return Math.round(Number(String(v === undefined || v === null ? '' : v).replace(/[\s,R]/g, '')) * 100); }
+
+/** Record one bank deposit or payment, with the slip. b.tx = fields, b.name + b.data = the slip file. */
+function recordBankTx_(b) {
+  const user = requirePerm_(b.token, 'banking.record');
+  const d = b.tx || {};
+  const dir = d.Direction === 'Out' ? 'Out' : d.Direction === 'In' ? 'In' : '';
+  if (!dir) throw userError_('Choose money in (a deposit) or money out (a payment).');
+  const date = cleanField_('Date', ['date', { req: 1 }], d.Date);
+  if (day_(date) > startOfToday_() + 86400000) throw userError_('The date cannot be in the future.');
+  const types = dir === 'In' ? BANK_IN_TYPES : BANK_OUT_TYPES;
+  if (types.indexOf(String(d.Type)) === -1) throw userError_('Choose what the money was for.');
+  let ministry = String(d.MinistryID || '');
+  if (ministry) { const m = readTable_('Ministries').find(x => x.MinistryID === ministry); if (!m) throw userError_('Choose the ministry from the list.'); }
+  const amtC = cents_(d.Amount), confC = cents_(d.AmountConfirm);
+  if (!(amtC > 0)) throw userError_('Enter the amount on the slip.');
+  if (amtC !== confC) throw userError_('The two amounts do not match. Type the amount exactly as it appears on the slip, twice.');
+  if (d.SlipMatches !== true && d.SlipMatches !== 'yes') throw userError_('Confirm that the amount matches the slip.');
+  let rejC = 0, rejNote = '';
+  if (dir === 'In' && d.Rejected !== '' && d.Rejected !== undefined && d.Rejected !== null) {
+    rejC = cents_(d.Rejected);
+    if (!(rejC >= 0)) throw userError_('Check the amount the machine rejected.');
+    rejNote = safe_(String(d.RejectNote || ''), 300);
+    if (rejC > 0 && !rejNote.replace(/^'/, '').trim()) throw userError_('Say what happened to the rejected notes (for example: kept as petty cash by the treasurer).');
+  }
+  const by = safe_(String(d.DepositedBy || '').trim(), 80);
+  if (by.replace(/^'/, '').trim().split(/\s+/).length < 2) throw userError_('Write the full name (name and surname) of the person who ' + (dir === 'In' ? 'deposited' : 'paid') + ' the money.');
+  const ref = safe_(String(d.Reference || '').trim(), 80);
+  if (!ref.replace(/^'/, '')) throw userError_('Enter the reference used on the slip (for example: Offering 7 Dec, or Youth fundraising).');
+  const up = checkUpload_(b, PROOF_EXT); // the slip is mandatory
+  const amount = amtC / 100, rejected = rejC / 100;
+  if (!b.confirmDuplicate) {
+    const dup = readTable_('BankTransactions').find(t => t.Status !== 'Reversed' && ymd_(t.Date) === date && t.Direction === dir && cents_(t.Amount) === amtC && String(t.MinistryID || '') === ministry);
+    if (dup) throw userError_('A slip for ' + zar_(amount) + ' on ' + date + ' is already recorded (' + dup.TxID + '). If this is a different slip, tick "This is a different slip" and save again.', 'duplicate');
+  }
+  const names = ministryNames_(), fund = bankFundName_(ministry, names);
+  const id = nextId_('TX-'), now = new Date();
+  // the slip, named so it can be found in Drive without the system
+  const root = subfolder_(subfolder_(filesRoot_(), 'Finance'), 'Bank slips');
+  const folder = subfolder_(subfolder_(root, dir === 'In' ? 'Money in' : 'Money out'), date.slice(0, 7));
+  const fname = (date + ' ' + d.Type + ' ' + fund + ' R' + amount.toFixed(2) + ' ' + id + '.' + up.ext).replace(/[\\/:*?"<>|]+/g, ' ');
+  const f = folder.createFile(Utilities.newBlob(up.bytes, mimeOf_(up.ext), fname));
+  f.setDescription('Bank slip ' + id + ' (' + (dir === 'In' ? 'money in' : 'money out') + ', ' + d.Type + ', ' + fund + ', ' + zar_(amount) + '), slip date ' + date + ', uploaded ' + iso_(now) + ' by ' + user.Email + '. Reference: ' + ref.replace(/^'/, ''));
+  // the books: money in → bank (+ petty cash for rejected notes) / income; money out → expense / bank
+  const lines = dir === 'In'
+    ? [{ a: ACC_BANK, dr: amount, cr: 0 }].concat(rejected ? [{ a: ACC_CASH, dr: rejected, cr: 0 }] : []).concat([{ a: accountFor_(BANK_IN_CATEGORY[d.Type], 'Income'), dr: 0, cr: amount + rejected }])
+    : [{ a: accountFor_(BANK_OUT_CATEGORY[d.Type], 'Expense'), dr: amount, cr: 0 }, { a: ACC_BANK, dr: 0, cr: amount }];
+  const je = postJournal_({ date, source: id, description: (dir === 'In' ? 'Deposit: ' : 'Payment: ') + d.Type + ' (' + fund + '), ' + ref.replace(/^'/, ''), lines, demo: d.Demo === 'yes' && typeof BROWSER_DEMO_ !== 'undefined' ? 'yes' : '' }, user);
+  const vals = { TxID: id, Created: now, Date: date, Direction: dir, Type: d.Type, MinistryID: ministry, Amount: amount, Rejected: rejected || '', Counted: dir === 'In' ? amount + rejected : '',
+    RejectNote: rejNote, DepositedBy: by, Reference: ref, Description: safe_(String(d.Description || ''), 500), BankAccount: safe_(String(d.BankAccount || setting_('bank_name') || 'Main account'), 80),
+    ProofFileID: f.getId(), ProofName: fname, ProofUploadedAt: now, Status: 'Submitted', RecordedBy: user.Email, JournalID: je };
+  withLock_(() => sheet_('BankTransactions').appendRow(TABS.BankTransactions.map(h => h in vals ? vals[h] : '')));
+  log_(user.Email, dir === 'In' ? 'bank_deposit_recorded' : 'bank_payment_recorded', id, zar_(amount) + ' ' + d.Type + ' ' + fund + (rejected ? ', rejected ' + zar_(rejected) : ''));
+  try {
+    const to = readTable_('Users').filter(u => u.Email !== user.Email && u.Status !== 'disabled' && can_(u, 'finance.reconcile')).map(u => u.Email);
+    if (to.length) sendMail_(to.join(','), 'New bank slip to check: ' + zar_(amount) + ' ' + (dir === 'In' ? 'in' : 'out') + ' (' + fund + ')',
+      `<p>${esc_(by.replace(/^'/, ''))} recorded ${dir === 'In' ? 'a deposit' : 'a payment'} of <b>${esc_(zar_(amount))}</b> on ${esc_(date)} for ${esc_(fund)} (${esc_(d.Type)}), reference "${esc_(ref.replace(/^'/, ''))}".${rejected ? ' The machine rejected ' + esc_(zar_(rejected)) + ' (petty cash).' : ''}</p><p>Open ${esc_(id)} in the Church Operations Centre to check the slip against the bank statement.</p>`);
+  } catch (x) { /* recorded either way */ }
+  return { id, journal: je, file: fname };
+}
+
+/** Treasurer checks a slip against the bank statement: Verified, or Queried with a note. The recorder can answer a query. */
+function bankTxAction_(b) {
+  const user = requireUser_(b.token);
+  const e = entity_('banking'), t = mustFindScoped_(user, e, b.id);
+  const to = String(b.to || ''), note = safe_(String(b.note || ''), 500);
+  if (t.Status === 'Reversed') throw userError_('This slip was reversed.');
+  if (to === 'Verified' || to === 'Queried') {
+    if (!can_(user, 'finance.reconcile')) throw userError_('Only the treasurer checks slips against the bank statement.', 'forbidden');
+    if (String(t.RecordedBy).toLowerCase() === user.Email) throw userError_('Someone else must check a slip you recorded.');
+    if (to === 'Queried' && !note.replace(/^'/, '').trim()) throw userError_('Say what is wrong, so the person who recorded it can fix it.');
+    writeCells_(e, t.TxID, { Status: to, VerifiedBy: user.Email, VerifiedAt: new Date(), QueryNote: to === 'Queried' ? note : t.QueryNote });
+    log_(user.Email, to === 'Verified' ? 'bank_slip_verified' : 'bank_slip_queried', t.TxID, note.replace(/^'/, ''));
+    if (to === 'Queried') { try { sendMail_(String(t.RecordedBy), 'Question about bank slip ' + t.TxID, `<p>The treasurer has a question about ${esc_(t.TxID)} (${esc_(zar_(t.Amount))} on ${esc_(ymd_(t.Date))}):</p><p>${esc_(note.replace(/^'/, ''))}</p>`); } catch (x) { /* logged */ } }
+    return { status: to };
+  }
+  if (to === 'Submitted') {
+    if (t.Status !== 'Queried') throw userError_('Only a queried slip can be sent back.');
+    if (String(t.RecordedBy).toLowerCase() !== user.Email && !can_(user, 'finance.reconcile')) throw userError_('You do not have access to do this.', 'forbidden');
+    if (!note.replace(/^'/, '').trim()) throw userError_('Answer the question before sending it back.');
+    writeCells_(e, t.TxID, { Status: 'Submitted', QueryNote: String(t.QueryNote).replace(/^'/, '') + ' | Answer: ' + note.replace(/^'/, '') });
+    log_(user.Email, 'bank_slip_answered', t.TxID, note.replace(/^'/, ''));
+    return { status: 'Submitted' };
+  }
+  throw userError_('Unknown step.');
+}
+
+/** A slip recorded wrongly is reversed (never deleted): mirror journal entry, status Reversed. Then record it again correctly. */
+function reverseBankTx_(b) {
+  const user = requirePerm_(b.token, 'finance.reconcile');
+  const reason = safe_(String(b.reason || ''), 200); if (!reason.replace(/^'/, '').trim()) throw userError_('Give a reason for the reversal.');
+  const e = entity_('banking'), t = mustFind_(e, b.id);
+  if (t.Status === 'Reversed') throw userError_('Already reversed.');
+  if (t.JournalID) { const j = findRow_(entity_('journal'), t.JournalID); if (j && j.Status === 'Posted') reverseJournal_(t.JournalID, reason, user); }
+  writeCells_(e, t.TxID, { Status: 'Reversed', QueryNote: 'Reversed: ' + reason.replace(/^'/, '') });
+  log_(user.Email, 'bank_slip_reversed', t.TxID, reason.replace(/^'/, ''));
+  return { status: 'Reversed' };
+}
+
+/** Which funds may this person see? finance.view: the church and every ministry; ministry.finance: their own ministries. */
+function visibleFunds_(user) {
+  const names = ministryNames_();
+  if (can_(user, 'finance.view')) return { all: true, ids: [''].concat(readTable_('Ministries').filter(m => m.Status !== 'Paused').map(m => m.MinistryID)), names };
+  if (can_(user, 'ministry.finance')) return { all: false, ids: ministriesOf_(user).filter(id => names[id]), names };
+  return { all: false, ids: [], names };
+}
+/** Balance per fund from the bank slips: money in minus money out (reversed slips excluded). */
+function fundBalances_(b) {
+  const user = requireUser_(b.token);
+  const vis = visibleFunds_(user);
+  if (!vis.ids.length && !can_(user, 'banking.record')) throw userError_('You do not have access to this.', 'forbidden');
+  const colors = {}; readTable_('Ministries').forEach(m => { colors[m.MinistryID] = m.Color; });
+  const now = new Date(), months = [];
+  for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: ymd_(d).slice(0, 7), label: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] }); }
+  const funds = {};
+  vis.ids.forEach(id => { funds[id] = { id, name: bankFundName_(id, vis.names), color: id ? colors[id] || '' : '#b91c1c', moneyIn: 0, moneyOut: 0, pettyCash: 0, pending: 0, queried: 0, count: 0, last: '', byType: {}, months: months.map(m => ({ label: m.label, key: m.key, moneyIn: 0, moneyOut: 0 })) }; });
+  readTable_('BankTransactions').forEach(t => {
+    if (t.Status === 'Reversed') return;
+    const id = String(t.MinistryID || ''), f = funds[id]; if (!f) return;
+    const amt = num_(t.Amount), date = ymd_(t.Date);
+    if (t.Direction === 'Out') f.moneyOut += amt; else { f.moneyIn += amt; f.pettyCash += num_(t.Rejected); }
+    if (t.Status === 'Submitted') f.pending += amt; if (t.Status === 'Queried') f.queried += 1;
+    f.count++; if (date > f.last) f.last = date;
+    const k = (t.Direction === 'Out' ? 'Out: ' : 'In: ') + t.Type; f.byType[k] = (f.byType[k] || 0) + amt;
+    const mo = f.months.find(m => m.key === date.slice(0, 7)); if (mo) { if (t.Direction === 'Out') mo.moneyOut += amt; else mo.moneyIn += amt; }
+  });
+  const list = vis.ids.map(id => funds[id]).map(f => Object.assign(f, { balance: Math.round((f.moneyIn - f.moneyOut) * 100) / 100, moneyIn: Math.round(f.moneyIn * 100) / 100, moneyOut: Math.round(f.moneyOut * 100) / 100 }));
+  const total = vis.all ? list.reduce((s, f) => s + f.balance, 0) : null;
+  return { funds: list, total: total === null ? null : Math.round(total * 100) / 100, all: vis.all, inTypes: BANK_IN_TYPES, outTypes: BANK_OUT_TYPES };
+}
+
+Object.assign(ACTIONS, {
+  recordBankTx: recordBankTx_,
+  bankTxAction: bankTxAction_,
+  reverseBankTx: reverseBankTx_,
+  fundBalances: fundBalances_,
+});
 
 /* ======================= Seed.gs ======================= */
 /**
@@ -2283,6 +2477,29 @@ function loadDemo_(opts) {
       PaidBy: x[3] === 'Paid' ? staff.treasurer : '', PaidAt: x[3] === 'Paid' ? new Date(today.getTime() - (x[5] - 2) * 864e5) : '', PayMethod: x[3] === 'Paid' ? 'EFT' : '', Demo: 'yes' });
     if (x[3] === 'Paid') postJournal_({ date: ymdDaysAgo(x[5] - 2), source: id, description: 'Expense ' + id + ': ' + x[1], lines: [{ a: accountFor_(x[0], 'Expense'), dr: x[2], cr: 0 }, { a: ACC_BANK, dr: 0, cr: x[2] }], demo: 'yes' }, null);
   });
+  // bank slips: the Monday deposit of Sunday's offering, ministry money and payments (sample, no slip photos)
+  const counters = ['Sipho Mokoena', 'Lerato Dlamini', 'Themba Nkosi'], bankTx = (t) => {
+    const id = seedRow_('banking', Object.assign({ BankAccount: 'Main account', ProofName: '', Demo: 'yes', RecordedBy: staff.treasurer || 'sample@church.demo' }, t));
+    const rej = num_(t.Rejected), lines = t.Direction === 'In'
+      ? [{ a: ACC_BANK, dr: t.Amount, cr: 0 }].concat(rej ? [{ a: ACC_CASH, dr: rej, cr: 0 }] : []).concat([{ a: accountFor_(BANK_IN_CATEGORY[t.Type], 'Income'), dr: 0, cr: t.Amount + rej }])
+      : [{ a: accountFor_(BANK_OUT_CATEGORY[t.Type], 'Expense'), dr: t.Amount, cr: 0 }, { a: ACC_BANK, dr: 0, cr: t.Amount }];
+    writeCell_(entity_('banking'), id, 'JournalID', postJournal_({ date: t.Date, source: id, description: (t.Direction === 'In' ? 'Deposit: ' : 'Payment: ') + t.Type + ', ' + t.Reference, lines, demo: 'yes' }, null));
+  };
+  for (let w = 20; w >= 0; w--) {
+    const sun = new Date(today.getTime() - w * 7 * 864e5 - today.getDay() * 864e5), mon = ymd_(new Date(sun.getTime() + 864e5));
+    if (day_(mon) > today.getTime()) continue;
+    const amt = 1400 + Math.round(R() * 12) * 50, rej = w % 5 === 1 ? 50 : w % 7 === 3 ? 100 : 0;
+    bankTx({ Date: mon, Direction: 'In', Type: 'Offering', MinistryID: '', Amount: amt, Rejected: rej || '', Counted: amt + rej, RejectNote: rej ? 'Machine rejected a damaged note; kept by the treasurer as petty cash.' : '',
+      DepositedBy: counters[w % 3], Reference: 'Offering ' + ymd_(sun), Status: w > 2 ? 'Verified' : w === 1 ? 'Queried' : 'Submitted', QueryNote: w === 1 ? 'The slip photo is blurry. Please upload a clearer picture.' : '', VerifiedBy: w > 2 ? staff.treasurer : '' });
+    if (w % 4 === 2) bankTx({ Date: mon, Direction: 'In', Type: 'Tithes', MinistryID: '', Amount: 2500 + Math.round(R() * 20) * 100, DepositedBy: counters[(w + 1) % 3], Reference: 'Tithes ' + ymd_(sun), Status: w > 2 ? 'Verified' : 'Submitted', VerifiedBy: w > 2 ? staff.treasurer : '' });
+  }
+  [[90, 'In', 'Fundraising', 'Youth Ministry', 1850, 'Youth fundraising: car wash'], [60, 'In', 'Fundraising', 'Youth Ministry', 2400, 'Youth fundraising: fun day'], [45, 'Out', 'Ministry claim', 'Youth Ministry', 1200, 'Youth camp transport claim'],
+    [25, 'In', 'Fundraising', 'Youth Ministry', 1300, 'Youth fundraising: bake sale'], [8, 'Out', 'Catering', 'Youth Ministry', 650, 'Youth night snacks'],
+    [70, 'In', 'Special contribution', 'Singers / Choir', 3200, 'Choir uniform contributions'], [30, 'Out', 'Payment', 'Singers / Choir', 2750, 'Choir uniforms (tailor)'],
+    [50, 'In', 'Donation', 'Sunday School', 900, 'Sunday School donation'], [12, 'Out', 'Payment', 'Sunday School', 480, 'Sunday School crayons and books'],
+    [40, 'In', 'Fundraising', 'Marriage Council', 1600, 'Couples dinner tickets'], [55, 'Out', 'Utilities', '', 2150, 'Electricity: church building'], [20, 'Out', 'Bank charges', '', 385, 'Monthly bank fees']]
+    .forEach((x, i) => bankTx({ Date: ymdDaysAgo(x[0]), Direction: x[1], Type: x[2], MinistryID: x[3] ? M[x[3]] : '', Amount: x[4], Reference: x[5], DepositedBy: x[3] === 'Youth Ministry' ? 'Kabelo Mathebula' : counters[i % 3],
+      Description: x[1] === 'In' ? 'Collected by the ministry and deposited into the church account.' : 'Paid from the church account.', Status: x[0] > 10 ? 'Verified' : 'Submitted', VerifiedBy: x[0] > 10 ? staff.treasurer : '' }));
   const yr = today.getFullYear();
   [['Utilities', 24000], ['Events and conferences', 30000], ['Building and maintenance', 40000], ['Outreach and welfare', 20000], ['Tithes', 380000], ['Offerings', 110000]]
     .forEach(b2 => seedRow_('budgets', { Year: yr, Category: b2[0], Amount: b2[1], Demo: 'yes' }));
@@ -2294,7 +2511,7 @@ function loadDemo_(opts) {
 
 function removeDemo_() {
   let n = 0;
-  ['Applications', 'Members', 'FamilyLinks', 'Ministries', 'MinistryMembers', 'Income', 'Deposits', 'Expenses', 'Journal', 'Budgets', 'Events', 'Tasks', 'Documents'].forEach(tab => {
+  ['Applications', 'Members', 'FamilyLinks', 'Ministries', 'MinistryMembers', 'Income', 'Deposits', 'BankTransactions', 'Expenses', 'Journal', 'Budgets', 'Events', 'Tasks', 'Documents'].forEach(tab => {
     const col = TABS[tab].indexOf('Demo'); if (col === -1) return;
     withLock_(() => { n += deleteRowsWhere_(sheet_(tab), r => r[col] === 'yes') || 0; });
   });
@@ -2344,7 +2561,7 @@ function subfolder_(folder, name) { const it = folder.getFoldersByName(name); re
 function setupFolders() {
   const root = filesRoot_();
   DOC_CATEGORIES.forEach(c => subfolder_(subfolder_(root, 'Documents'), c));
-  ['Deposits', 'Expenses'].forEach(c => subfolder_(subfolder_(root, 'Finance'), c));
+  ['Deposits', 'Expenses', 'Bank slips'].forEach(c => subfolder_(subfolder_(root, 'Finance'), c));
   Logger.log('Folders ready in ' + root.getName());
 }
 
@@ -2415,6 +2632,9 @@ function attachProof_(b) {
   let e, rec, cols, folderName;
   if (kind === 'deposits') { if (!can_(user, 'deposits.record')) throw userError_('You do not have access to do this.', 'forbidden'); e = entity_('deposits'); rec = mustFind_(e, b.id); cols = ['ProofFileID', 'ProofName']; folderName = 'Deposits';
     if (rec.Status !== 'Recorded' && rec.ProofFileID) throw userError_('This deposit is reconciled; its proof can no longer be replaced.'); }
+  else if (kind === 'banking') { e = entity_('banking'); rec = mustFindScoped_(user, e, b.id); cols = ['ProofFileID', 'ProofName']; folderName = 'Bank slips';
+    const mine = String(rec.RecordedBy).toLowerCase() === user.Email;
+    if (!((mine && rec.Status === 'Queried') || (can_(user, 'finance.reconcile') && rec.Status !== 'Verified' && rec.Status !== 'Reversed'))) throw userError_('A new slip can only be attached while the treasurer has a question about it.', 'forbidden'); }
   else if (kind === 'expenses') { e = entity_('expenses'); rec = mustFindScoped_(user, e, b.id); cols = ['ReceiptFileID', 'ReceiptName']; folderName = 'Expenses';
     const mine = String(rec.Requester).toLowerCase() === user.Email;
     if (!(mine && ['Draft', 'Rejected', 'Submitted'].indexOf(rec.Status) !== -1) && !can_(user, 'expenses.pay')) throw userError_('You do not have access to do this.', 'forbidden'); }
@@ -2424,7 +2644,8 @@ function attachProof_(b) {
   f.setDescription('Church Operations Centre ' + id + ', uploaded by ' + user.Email);
   if (rec[cols[0]]) { try { DriveApp.getFileById(String(rec[cols[0]])).setTrashed(true); } catch (x) { /* already gone */ } }
   writeCells_(e, id, { [cols[0]]: f.getId(), [cols[1]]: up.name });
-  log_(user.Email, kind === 'deposits' ? 'deposit_proof_attached' : 'expense_receipt_attached', id, up.name);
+  log_(user.Email, kind === 'deposits' ? 'deposit_proof_attached' : kind === 'banking' ? 'bank_slip_replaced' : 'expense_receipt_attached', id, up.name);
+  if (kind === 'banking') writeCell_(e, id, 'ProofUploadedAt', new Date());
   return { attached: true, name: up.name };
 }
 function openProof_(b) {
@@ -2433,6 +2654,7 @@ function openProof_(b) {
   let rec, fid;
   if (kind === 'deposits') { if (!can_(user, 'finance.view')) throw userError_('You do not have access to this.', 'forbidden'); rec = mustFind_(entity_('deposits'), b.id); fid = rec.ProofFileID; }
   else if (kind === 'expenses') { rec = mustFindScoped_(user, entity_('expenses'), b.id); fid = rec.ReceiptFileID; }
+  else if (kind === 'banking') { rec = mustFindScoped_(user, entity_('banking'), b.id); fid = rec.ProofFileID; }
   else throw userError_('Unknown record type.');
   if (!fid) throw userError_('No file is attached yet.');
   log_(user.Email, 'proof_opened', kind === 'deposits' ? rec.DepositID : rec.ExpenseID, '');

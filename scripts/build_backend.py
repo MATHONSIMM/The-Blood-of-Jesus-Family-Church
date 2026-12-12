@@ -12,7 +12,7 @@ Order matters: Vendor, Security, Core, Church, Seed, Files.
 import pathlib, datetime
 root = pathlib.Path(__file__).resolve().parent.parent
 gs = root / "backend" / "apps-script"
-order = ["Vendor.gs", "Security.gs", "Core.gs", "Church.gs", "Seed.gs", "Files.gs"]
+order = ["Vendor.gs", "Security.gs", "Core.gs", "Church.gs", "Banking.gs", "Seed.gs", "Files.gs"]
 code = "".join(f"\n/* ======================= {f} ======================= */\n" + (gs / f).read_text(encoding="utf-8") for f in order)
 
 out = gs / "dist" / "Church-Backend.gs"
@@ -34,9 +34,10 @@ var DEMO_USERS = [
   {{ email: 'admin@church.demo', name: 'Demo Administrator', title: 'System Administrator', profiles: ['administrator'], role: 'owner' }},
   {{ email: 'pastor@church.demo', name: 'Demo Senior Pastor', title: 'Senior Pastor', profiles: ['pastor'] }},
   {{ email: 'treasurer@church.demo', name: 'Demo Treasurer', title: 'Treasurer', profiles: ['treasurer'] }},
-  {{ email: 'youth@church.demo', name: 'Demo Youth Leader', title: 'Youth Ministry Leader', profiles: ['ministry_leader'], youth: true }}
+  {{ email: 'youth@church.demo', name: 'Demo Youth Leader', title: 'Youth Ministry Chairperson', profiles: ['ministry_leader'], youth: true }},
+  {{ email: 'counter@church.demo', name: 'Demo Offering Counter', title: 'Offering Counter', profiles: ['deposit_recorder'] }}
 ];
-var STORE_KEY = 'bjfc-ops-demo-v1';
+var STORE_KEY = 'bjfc-ops-demo-v2';
 {shim}
 var gas = createGas({{
   owner: DEMO_USERS[0].email,

@@ -17,6 +17,7 @@ membership registration page. Built by M-Tech Business Solutions.
 | Members | One central record per person, families linked, children created with the parent, sensitive fields restricted |
 | Ministries | Workspace and dashboard per ministry (age groups, gender, employment, education, support, growth), tap a bar to see the members |
 | Events | Services, conferences and programmes with tasks and budgets (no attendance) |
+| Bank slips & funds | Every deposit and payment recorded by the person who made it: date, full name, fund (church or a ministry), type, reference, amount typed twice exactly as on the slip, photo of the slip (saved in Drive under Finance/Bank slips). Notes rejected by the machine go to petty cash. Each ministry has its own balance; its chairperson and treasurer see their fund and slips. The treasurer checks each slip against the bank statement (verify, ask a question, or reverse) |
 | Finance | Income, bank deposits with private proof and partial deposits, expense requests (Draft → Submitted → Under review → Approved/Rejected → Paid), double-entry journal with reversals, reconciliation, budgets, trial balance |
 | Documents | Private Drive folders, versions, confidential documents |
 | Reports | Membership, growth, demographics, ministries, events, income, expenses, banking, budget, trial balance; filters, CSV and print |
@@ -35,7 +36,7 @@ Front-end source for the app is `frontend/ops-app.src.js` (built into `ChurchOps
 ## Tests
 ```bash
 node backend/dev/mock-server.js &          # in-memory Google services, runs the real .gs files
-node backend/dev/test-api.js               # 82 API checks: roles, scope, registration, finance rules, documents
+node backend/dev/test-api.js               # 119 API checks: roles, scope, registration, bank slips and funds, finance rules, documents
 ```
 Browser walk-throughs (Playwright) per role are run with `scripts/run_local.sh "<command>"`.
 

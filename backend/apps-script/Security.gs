@@ -33,6 +33,8 @@ const PERM_CATALOG = [
   { id: 'events.view', kind: 'tab', group: 'Events', label: 'Events and programmes', help: 'Church calendar, programmes and tasks.' },
   { id: 'documents.view', kind: 'tab', group: 'Documents', label: 'Documents', help: 'The document repository (not confidential files).' },
   { id: 'finance.view', kind: 'tab', group: 'Finance', label: 'Finance', help: 'Income, deposits, expenses, journal and finance reports.' },
+  { id: 'banking.record', kind: 'action', group: 'Finance', label: 'Record bank deposits and payments', help: 'Capture a bank deposit or payment with a photo of the slip. Sees the slips they recorded.' },
+  { id: 'ministry.finance', kind: 'action', group: 'Finance', label: 'See own ministry money', help: 'Fund balance and bank slips of the ministries this person leads (chairperson or ministry treasurer).' },
   { id: 'reports.view', kind: 'tab', group: 'Reports', label: 'Reports', help: 'Membership, ministry and event reports (finance reports need finance access).' },
   { id: 'audit.view', kind: 'tab', group: 'Administration', label: 'Activity log', help: 'Who did what, when.' },
   { id: 'users.view', kind: 'tab', group: 'Administration', label: 'Users and access', help: 'Accounts, roles and ministry access.' },
@@ -57,7 +59,7 @@ const PERM_CATALOG = [
   { id: 'data.erase', kind: 'action', group: 'Administration', label: 'Delete records', help: 'Delete records (POPIA requests, mistakes). Finance entries are reversed, not deleted.' },
 ];
 const ALL_PERMS = PERM_CATALOG.map(p => p.id);
-const FINANCE_PERMS = ['finance.view', 'income.record', 'deposits.record', 'expenses.approve', 'expenses.pay', 'finance.reconcile'];
+const FINANCE_PERMS = ['finance.view', 'income.record', 'deposits.record', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'banking.record', 'ministry.finance'];
 /** Holding any of these means the account must use an authenticator app. */
 const PRIVILEGED_PERMS = ['users.manage', 'profiles.manage', 'settings.manage', 'data.erase', 'finance.view', 'members.sensitive'];
 
@@ -71,11 +73,15 @@ const BUILTIN_PROFILES = [
     perms: ['dashboard.view', 'applications.view', 'members.view', 'ministries.view', 'events.view', 'documents.view', 'finance.view', 'reports.view',
       'members.edit', 'ministry.members', 'events.edit', 'documents.edit', 'expenses.request', 'expenses.approve'] },
   { id: 'treasurer', name: 'Treasurer', description: 'Finance dashboard, income, deposits, expenses, reconciliation and finance reports.',
-    perms: ['dashboard.view', 'finance.view', 'reports.view', 'events.view', 'documents.view', 'income.record', 'deposits.record', 'expenses.request', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'documents.edit'] },
+    perms: ['dashboard.view', 'finance.view', 'reports.view', 'events.view', 'documents.view', 'income.record', 'deposits.record', 'banking.record', 'expenses.request', 'expenses.approve', 'expenses.pay', 'finance.reconcile', 'documents.edit'] },
   { id: 'finance_officer', name: 'Finance Officer', description: 'Captures income and deposits and processes payments. Cannot approve expenses.',
-    perms: ['dashboard.view', 'finance.view', 'reports.view', 'income.record', 'deposits.record', 'expenses.request', 'expenses.pay', 'documents.edit', 'documents.view'] },
-  { id: 'ministry_leader', name: 'Ministry Leader', description: 'Dashboard, members and events of their own ministries only. Can request expenses.',
-    perms: ['dashboard.view', 'ministry.lead', 'ministry.members', 'events.view', 'documents.view', 'documents.edit', 'reports.view', 'expenses.request'] },
+    perms: ['dashboard.view', 'finance.view', 'reports.view', 'income.record', 'deposits.record', 'banking.record', 'expenses.request', 'expenses.pay', 'documents.edit', 'documents.view'] },
+  { id: 'ministry_leader', name: 'Ministry Leader / Chairperson', description: 'Dashboard, members, events and the money (fund balance and bank slips) of their own ministries only. Can request expenses.',
+    perms: ['dashboard.view', 'ministry.lead', 'ministry.members', 'ministry.finance', 'events.view', 'documents.view', 'documents.edit', 'reports.view', 'expenses.request'] },
+  { id: 'ministry_treasurer', name: 'Ministry Treasurer', description: 'Records bank deposits and payments with slips, and sees the fund balance and slips of their own ministries. Can request expenses (claims).',
+    perms: ['dashboard.view', 'ministry.finance', 'banking.record', 'expenses.request', 'reports.view'] },
+  { id: 'deposit_recorder', name: 'Offering Counter / Deposit Recorder', description: 'Records the bank deposits they make (date, amount, who deposited, slip photo). Sees only the slips they recorded.',
+    perms: ['dashboard.view', 'banking.record'] },
   { id: 'ministry_assistant', name: 'Ministry Assistant', description: 'Views their ministries\' dashboard, members and events. No changes to membership.',
     perms: ['dashboard.view', 'ministry.lead', 'events.view', 'documents.view'] },
   { id: 'registrations', name: 'Registration Administrator', description: 'Reviews online membership applications and keeps member records up to date.',
