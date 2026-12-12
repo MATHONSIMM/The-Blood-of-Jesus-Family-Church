@@ -253,6 +253,25 @@ async function firstSignIn(email, temp, pw) {
   const s5 = await must('recordBankTx', Object.assign({ token: CT }, slip({ MinistryID: SUNDAY, Type: 'Donation', Amount: 300, AmountConfirm: 300, Reference: 'Sunday School donation' })));
   ok(!!s5.id, 'after a reversal the same slip can be recorded again correctly');
 
+  console.log('The bell: what needs each person');
+  const s6 = await must('recordBankTx', Object.assign({ token: CT }, slip({ Amount: 777, AmountConfirm: 777, Reference: 'Offering bell test', Date: '2026-12-05' })));
+  let al = await must('alerts', { token: TT });
+  ok(al.items.some(i => i.href === '#/banking/' + s6.id && i.kind === 'slip'), 'treasurer is alerted to the new slip to check');
+  ok(!(await must('alerts', { token: CT })).items.some(i => i.kind === 'slip'), 'the counter is not asked to check their own slip');
+  await must('bankTxAction', { token: TT, id: s6.id, to: 'Queried', note: 'Which service was this?' });
+  al = await must('alerts', { token: CT });
+  ok(al.items.some(i => i.kind === 'query' && i.href === '#/banking/' + s6.id), 'the counter is alerted to the treasurer\'s question');
+  ok(!(await must('alerts', { token: TT })).items.some(i => i.href === '#/banking/' + s6.id), 'a queried slip leaves the treasurer\'s list');
+  const yal = await must('alerts', { token: YT });
+  ok(yal.items.some(i => i.kind === 'fund' && /Youth/.test(i.title)), 'youth chairperson is alerted to money recorded for the youth');
+  ok(!yal.items.some(i => i.kind === 'slip' || i.kind === 'registration'), 'youth chairperson gets no treasurer or registration alerts');
+  const ex2 = await must('save', { token: YT, entity: 'expenses', data: { Date: '2026-12-08', Category: 'Transport', Amount: 300, Description: 'Bell test taxi', MinistryID: YOUTH } });
+  await must('expenseAction', { token: YT, id: ex2.id, to: 'Submitted' });
+  ok((await must('alerts', { token: TT })).items.some(i => i.href === '#/expenses/' + ex2.id && i.kind === 'expense'), 'treasurer is alerted to the expense to approve');
+  const reg2 = await must('submitRegistration', { data: { FirstName: 'Bell', Surname: 'Tester', DOB: '1990-01-01', Gender: 'Male', Phone: '0715550000', Consent: true } });
+  ok((await must('alerts', { token: T })).items.some(i => i.href === '#/applications/' + reg2.ref), 'registration reviewers are alerted to the new member registration');
+  ok(!(await must('alerts', { token: T })).items.some(i => i.kind === 'slip' || i.kind === 'expense'), 'the system administrator gets no money alerts');
+
   console.log('Trial balance and reports');
   const rep = await must('report', { token: TT, from: '2026-01-01', to: '2026-12-31' });
   const trial = rep.sections.find(s => s.id === 'trial');

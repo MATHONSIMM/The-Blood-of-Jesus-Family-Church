@@ -47,7 +47,8 @@
   function fail(e) { toast((e && e.message) || 'Something went wrong.', 'bad'); }
   function link(entity, id, text) { return id ? '<a href="#/' + entity + '/' + encodeURIComponent(id) + '">' + esc(text || nm(id)) + '</a>' : ''; }
   function ext(url, text) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text || url.replace(/^https?:\/\//, '').replace(/\/$/, '')) + ' ' + ic('external', 'ic-xs') + '</a>' : ''; }
-  function api(action, payload) { return A.call(action, payload); }
+  var READ_ONLY = { list: 1, get: 1, dashboard: 1, report: 1, search: 1, settings: 1, alerts: 1, fundBalances: 1, ministryStats: 1, memberLookup: 1, openProof: 1, openDocument: 1, listUsers: 1, listProfiles: 1, me: 1, boot: 1 };
+  function api(action, payload) { var p = A.call(action, payload); if (!READ_ONLY[action] && typeof bellSoon === 'function' && S.me) p.then(function () { bellSoon(); }, function () { }); return p; }
   function csv(rows) { return rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n'); }
   function download(name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
@@ -1132,6 +1133,160 @@
   }
 
 
+  /* ---------------- the bell: what needs this person, as a chat-style panel (bottom left) ---------------- */
+  var BELL = { items: [], seen: {}, open: false, timer: null, lastUnseen: -1 };
+  function seenKey() { return 'bjfc-seen-' + (S.me && S.me.email || ''); }
+  function loadSeen() { try { BELL.seen = JSON.parse(localStorage.getItem(seenKey()) || '{}'); } catch (e) { BELL.seen = {}; } }
+  function saveSeen() { try { var keep = {}; BELL.items.forEach(function (i) { if (BELL.seen[i.key]) keep[i.key] = 1; }); BELL.seen = keep; localStorage.setItem(seenKey(), JSON.stringify(keep)); } catch (e) { /* storage blocked */ } }
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+      var ctx = BELL.ctx = BELL.ctx || new Ctx(); if (ctx.state === 'suspended') return; // browsers allow sound only after the person has clicked something
+      [0, 0.18].forEach(function (t, i) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = i ? 1046 : 784; g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.25); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3); });
+    } catch (e) { /* no sound */ }
+  }
+  function bellUnseen() { return BELL.items.filter(function (i) { return !BELL.seen[i.key]; }); }
+  function drawBell() {
+    var b = $('#bell'); if (!b) return;
+    var unseen = bellUnseen().length, total = BELL.items.length;
+    b.classList.toggle('has-new', unseen > 0); b.classList.toggle('has-items', total > 0);
+    $('.bell-count', b).textContent = unseen > 99 ? '99+' : unseen; $('.bell-count', b).hidden = !unseen;
+    b.setAttribute('aria-label', unseen ? unseen + ' new item' + (unseen === 1 ? '' : 's') + ' need your attention' : total ? total + ' item' + (total === 1 ? '' : 's') + ' to look at' : 'Nothing needs you right now');
+    if (BELL.lastUnseen >= 0 && unseen > BELL.lastUnseen) { beep(); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }
+    BELL.lastUnseen = unseen;
+    if (BELL.open) drawBellPanel();
+  }
+  function drawBellPanel() {
+    var p = $('#bell-panel'); if (!p) return;
+    var first = ((S.me.name || '').replace(/^Demo /, '').split(' ')[0]) || 'there', n = BELL.items.length, unseen = bellUnseen().length;
+    var hello = n ? (unseen ? unseen + ' new thing' + (unseen === 1 ? '' : 's') + ' since you last looked, ' + n + ' in total that need' + (n === 1 ? 's' : '') + ' you.' : 'You have seen everything. ' + n + ' item' + (n === 1 ? ' still needs' : 's still need') + ' action.') : 'Nothing needs you right now. I will ring when something comes in.';
+    $('.bell-body', p).innerHTML = '<div class="bell-msg bell-msg--me"><p><b>Hi ' + esc(/^Demo /.test(S.me.name || '') ? S.me.name.replace(/^Demo /, '') : first) + '.</b> ' + esc(hello) + '</p></div>' +
+      BELL.items.map(function (i) {
+        return '<a class="bell-msg' + (BELL.seen[i.key] ? '' : ' is-new') + (i.priority === 'high' ? ' is-high' : '') + '" href="' + esc(i.href) + '" data-bell-key="' + esc(i.key) + '"><span class="bell-ic">' + ic(i.icon || 'bell') + '</span><span class="bell-txt"><b>' + esc(i.title) + '</b><span>' + esc(i.text) + '</span><small>' + (i.time ? esc(ago(i.time)) + ' · ' : '') + '<u>' + esc(i.action || 'Open') + '</u></small></span></a>';
+      }).join('');
+    $('[data-bell-all]', p).hidden = !unseen;
+  }
+  function openBell(open) {
+    BELL.open = open; var p = $('#bell-panel'), b = $('#bell');
+    p.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { drawBellPanel(); if (BELL.ctx && BELL.ctx.state === 'suspended') BELL.ctx.resume(); }
+  }
+  function pollBell() {
+    if (document.hidden) return;
+    api('alerts').then(function (d) { BELL.items = d.items || []; saveSeen(); drawBell(); }, function () { /* try again later */ });
+  }
+  function setupBell() {
+    loadSeen();
+    var w = document.createElement('div'); w.className = 'bell-wrap';
+    w.innerHTML = '<button type="button" class="bell" id="bell" aria-expanded="false" aria-controls="bell-panel">' + ic('bell') + '<span class="bell-count" hidden>0</span><span class="bell-pulse" aria-hidden="true"></span></button>' +
+      '<section class="bell-panel" id="bell-panel" hidden aria-label="What needs you"><header><span class="bell-avatar">' + ic('bell') + '</span><div><b>What needs you</b><small>Updates every minute</small></div>' +
+      '<button type="button" class="btn-link" data-bell-all hidden>Mark all as seen</button><button type="button" class="icon-btn" data-bell-close aria-label="Close">' + ic('close') + '</button></header><div class="bell-body"></div></section>';
+    document.body.appendChild(w);
+    try { var Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) BELL.ctx = new Ctx(); } catch (e) { /* no sound */ }
+    document.addEventListener('click', function unlock() { if (BELL.ctx && BELL.ctx.state === 'suspended') BELL.ctx.resume(); }, { once: true });
+    $('#bell').addEventListener('click', function () { openBell(!BELL.open); });
+    w.addEventListener('click', function (e) {
+      if (e.target.closest('[data-bell-close]')) openBell(false);
+      if (e.target.closest('[data-bell-all]')) { BELL.items.forEach(function (i) { BELL.seen[i.key] = 1; }); saveSeen(); drawBell(); }
+      var m = e.target.closest('[data-bell-key]'); if (m) { BELL.seen[m.getAttribute('data-bell-key')] = 1; saveSeen(); drawBell(); if (window.matchMedia('(max-width: 700px)').matches) openBell(false); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && BELL.open) openBell(false); });
+    pollBell();
+    BELL.timer = setInterval(pollBell, A.demo ? 20000 : 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pollBell(); });
+  }
+  /* after any change this person makes, look again sooner */
+  function bellSoon() { clearTimeout(BELL.soon); BELL.soon = setTimeout(pollBell, 1500); }
+
+  /* ---------------- guided tour, built from what this person can open ---------------- */
+  var TOUR_TEXT = {
+    dashboard: 'Your starting point: the numbers that matter to you, what needs attention, and recent activity.',
+    reports: 'Charts and tables for membership, ministries, events and money. Switch any report to a table, change the chart type, or download it as CSV.',
+    applications: 'Registrations from the website. Check for duplicates, then approve, link to an existing member, or decline.',
+    members: 'One record per person, shared by every ministry. Families are linked, and sensitive details are hidden from people who should not see them.',
+    ministries: 'Each ministry has its own workspace and dashboard. Tap a bar on a chart to see exactly which members it counts.',
+    events: 'Services, conferences and programmes, with tasks and budgets. Switch to the calendar for the month.',
+    tasks: 'Everything that needs doing for events. "Mine" shows your own list.',
+    banking: 'Every bank deposit and payment, each with a photo of its slip. Each fund (the church and every ministry) has its own balance.',
+    expenses: 'Expense requests and ministry claims move from Draft to Submitted, Approved and Paid. Nobody approves their own request.',
+    income: 'The detailed register of collections (tithes, offerings, donations) per service.',
+    deposits: 'Batches of collections taken to the bank, matched to the statement.',
+    journal: 'The books: every amount posts a balanced entry. Entries are never edited, only reversed.',
+    budgets: 'The yearly budget per category. Reports compare it with what actually came in and went out.',
+    accounts: 'The chart of accounts the books post to.',
+    documents: 'Church documents in private Google Drive folders, with versions. Confidential ones only show to people allowed to see them.',
+    team: 'Accounts, church roles and which ministries each leader may see.',
+    activity: 'Every change is logged: who did what, and when.',
+    settings: 'Church details, age groups, bank accounts and approval limits.',
+  };
+  var TOUR = null;
+  function tourSteps() {
+    var who = S.me.jobTitle || 'your role', steps = [{ title: 'Welcome to the Church Operations Centre', text: 'A quick tour of what you can do as ' + who + '. You only see the parts your role allows. It takes about a minute.' }];
+    $$('#ops-nav a[href^="#/"]').forEach(function (a) {
+      var r = a.getAttribute('href').slice(2); if (!TOUR_TEXT[r]) return;
+      steps.push({ el: a, title: a.textContent.trim(), text: TOUR_TEXT[r], nav: true });
+    });
+    if (can('banking.record')) steps.push({ el: $('#ops-nav a[href="#/banking"]'), title: 'Recording a bank slip', text: 'After you deposit or pay money, open Bank slips and press "Record a deposit" or "Record a payment". Type the amount twice exactly as on the slip, choose whose money it is, and add a photo of the slip.', nav: true });
+    steps.push({ el: $('#bell'), title: 'The bell', text: 'When something needs you (a new registration, a slip to check, an expense to approve, an answer from the treasurer) the bell rings and shows how many. Open it and tap an item to go straight there.' });
+    if ($('#ops-search') && $('#ops-search').offsetParent) steps.push({ el: $('#ops-search'), title: 'Search everything', text: 'Find any member, ministry, event or record you are allowed to see.' });
+    steps.push({ el: $('.user-chip'), title: 'Your account', text: 'Your name and role. Change your password and two-step sign-in under My account. You can take this tour again from there at any time.' });
+    return steps;
+  }
+  function startTour() {
+    if (TOUR) endTour();
+    openBell(false);
+    TOUR = { steps: tourSteps(), i: 0 };
+    var o = document.createElement('div'); o.className = 'tour'; o.innerHTML = '<div class="tour-spot"></div><div class="tour-card" role="dialog" aria-live="polite"></div>';
+    document.body.appendChild(o); TOUR.el = o;
+    o.addEventListener('click', function (e) {
+      if (e.target.closest('[data-tour-next]')) tourGo(TOUR.i + 1);
+      if (e.target.closest('[data-tour-back]')) tourGo(TOUR.i - 1);
+      if (e.target.closest('[data-tour-end]')) endTour();
+    });
+    TOUR.key = function (e) { if (!TOUR) return; if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') tourGo(TOUR.i + 1); if (e.key === 'ArrowLeft') tourGo(TOUR.i - 1); };
+    TOUR.resize = function () { if (TOUR) tourGo(TOUR.i); };
+    document.addEventListener('keydown', TOUR.key); window.addEventListener('resize', TOUR.resize);
+    tourGo(0);
+  }
+  function tourGo(i) {
+    if (!TOUR) return;
+    if (i >= TOUR.steps.length) return endTour(true);
+    TOUR.i = Math.max(0, i);
+    var st = TOUR.steps[TOUR.i], spot = $('.tour-spot', TOUR.el), card = $('.tour-card', TOUR.el), mobile = window.matchMedia('(max-width: 960px)').matches;
+    document.body.classList.toggle('side-open', !!(st.nav && mobile));
+    var el = st.el && st.el.getBoundingClientRect ? st.el : null;
+    if (el) el.scrollIntoView({ block: 'nearest' });
+    var r = el ? el.getBoundingClientRect() : null, visible = r && r.width > 0 && r.height > 0;
+    var last = TOUR.i === TOUR.steps.length - 1;
+    card.innerHTML = '<small class="tour-step">' + (TOUR.i + 1) + ' of ' + TOUR.steps.length + '</small><h3>' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p><div class="tour-actions"><button type="button" class="btn-link" data-tour-end>' + (last ? '' : 'Skip the tour') + '</button><span>' +
+      (TOUR.i ? '<button type="button" class="btn btn--ghost btn--sm" data-tour-back>Back</button>' : '') + '<button type="button" class="btn btn--primary btn--sm" data-tour-next>' + (last ? 'Finish' : TOUR.i ? 'Next' : 'Start') + '</button></span></div>';
+    var doIt = function () {
+      r = el ? el.getBoundingClientRect() : null; visible = r && r.width > 0 && r.height > 0;
+      if (visible) {
+        spot.style.cssText = 'top:' + (r.top - 6) + 'px;left:' + (r.left - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px';
+        spot.classList.remove('tour-spot--none');
+        var cw = Math.min(340, window.innerWidth - 24), ch = card.offsetHeight || 180, x, y;
+        if (r.right + 16 + cw < window.innerWidth) { x = r.right + 16; y = Math.min(Math.max(12, r.top - 10), window.innerHeight - ch - 12); }
+        else if (r.top - ch - 16 > 0) { x = Math.min(Math.max(12, r.left), window.innerWidth - cw - 12); y = r.top - ch - 16; }
+        else { x = Math.min(Math.max(12, r.left), window.innerWidth - cw - 12); y = Math.min(r.bottom + 16, window.innerHeight - ch - 12); }
+        card.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + cw + 'px';
+      } else {
+        spot.classList.add('tour-spot--none'); spot.style.cssText = '';
+        card.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%);width:' + Math.min(380, window.innerWidth - 24) + 'px';
+      }
+      var btn = $('[data-tour-next]', card); if (btn) btn.focus({ preventScroll: true });
+    };
+    if (st.nav && mobile) setTimeout(doIt, 280); else doIt();
+  }
+  function endTour(done) {
+    if (!TOUR) return;
+    TOUR.el.remove(); document.removeEventListener('keydown', TOUR.key); window.removeEventListener('resize', TOUR.resize);
+    document.body.classList.remove('side-open');
+    try { localStorage.setItem('bjfc-tour-' + S.me.email, done ? 'done' : 'skipped'); } catch (e) { /* storage blocked */ }
+    TOUR = null;
+  }
+  function maybeTour() { var v = null; try { v = localStorage.getItem('bjfc-tour-' + S.me.email); } catch (e) { /* storage blocked */ } if (!v) setTimeout(startTour, 700); }
+
   /* ---------------- team and access ---------------- */
   function teamPage() {
     setTitle('Users and access');
@@ -1223,8 +1378,9 @@
   }
   function accountPage() {
     setTitle('My account');
+    setTimeout(function () { var t = $('[data-tour-again]'); if (t) t.addEventListener('click', startTour); }, 0);
     var me = S.me;
-    view.innerHTML = '<div class="page-intro"><div><h1>My account</h1><p>Your details and password.</p></div></div><div class="settings-grid"><section class="card"><div class="card-header"><h2 class="card-title">' + esc(me.name || me.email) + '</h2></div><div class="detail-fields"><div><div class="detail-field-label">Email</div><div class="detail-field-value">' + esc(me.email) + '</div></div><div><div class="detail-field-label">Username</div><div class="detail-field-value">' + esc(me.username || '–') + '</div></div><div><div class="detail-field-label">Role</div><div class="detail-field-value">' + esc(roleLabel(me)) + '</div></div><div><div class="detail-field-label">Authenticator</div><div class="detail-field-value">' + (me.mfaEnabled ? 'On' : me.mfaRequired ? 'Required' : 'Not needed for your access') + '</div></div></div></section>' +
+    view.innerHTML = '<div class="page-intro"><div><h1>My account</h1><p>Your details and password.</p></div><div class="toolbar-right"><button type="button" class="btn btn--ghost btn--sm" data-tour-again>' + ic('compass') + ' Take the tour again</button></div></div><div class="settings-grid"><section class="card"><div class="card-header"><h2 class="card-title">' + esc(me.name || me.email) + '</h2></div><div class="detail-fields"><div><div class="detail-field-label">Email</div><div class="detail-field-value">' + esc(me.email) + '</div></div><div><div class="detail-field-label">Username</div><div class="detail-field-value">' + esc(me.username || '–') + '</div></div><div><div class="detail-field-label">Role</div><div class="detail-field-value">' + esc(roleLabel(me)) + '</div></div><div><div class="detail-field-label">Authenticator</div><div class="detail-field-value">' + (me.mfaEnabled ? 'On' : me.mfaRequired ? 'Required' : 'Not needed for your access') + '</div></div></div></section>' +
       '<section class="card"><div class="card-header"><h2 class="card-title">Change password</h2></div><form id="pw-form" novalidate><p class="form-error alert alert--error" hidden></p><div class="form-group"><label>Current password</label><input class="form-control" type="password" name="current" autocomplete="current-password"></div><div class="form-group"><label>New password</label><input class="form-control" type="password" name="password" autocomplete="new-password" minlength="10"></div><div class="form-group"><label>Type it again</label><input class="form-control" type="password" name="password2" autocomplete="new-password"></div><button class="btn btn--primary">Change password</button><p class="card-sub">Other devices are signed out when you change it.</p></form></section></div>';
     $('#pw-form').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, er = $('.form-error', f); er.hidden = true;
@@ -1317,7 +1473,8 @@
       warn.innerHTML = ic('info') + '<span><b>The backend needs updating.</b> Apps Script is still running an older version (' + esc(S.backendVersion === 'old' ? 'before ' + NEED : S.backendVersion) + '), so some screens may not work. In Apps Script: paste the latest Church-Backend.gs, Save, then Deploy, Manage deployments, Edit (pencil) on the existing deployment, Version: New version, Deploy.</span>';
       var ct = $('.app-content'); ct.insertBefore(warn, ct.firstChild);
     }
-    drawNav(); wireSearch();
+    drawNav(); wireSearch(); setupBell(); maybeTour();
+    $$('[data-start-tour]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); startTour(); }); });
     window.addEventListener('hashchange', route);
     route();
   }).catch(function (e) { if (e.code !== 'auth') view.innerHTML = '<div class="empty"><p>' + esc(e.message) + '</p><a class="btn btn--primary btn--sm" href="' + BASE + '/portal/login/">Sign in again</a></div>'; });

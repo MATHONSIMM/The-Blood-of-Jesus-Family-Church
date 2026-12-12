@@ -12,7 +12,7 @@ Order matters: Vendor, Security, Core, Church, Seed, Files.
 import pathlib, datetime
 root = pathlib.Path(__file__).resolve().parent.parent
 gs = root / "backend" / "apps-script"
-order = ["Vendor.gs", "Security.gs", "Core.gs", "Church.gs", "Banking.gs", "Seed.gs", "Files.gs"]
+order = ["Vendor.gs", "Security.gs", "Core.gs", "Church.gs", "Banking.gs", "Alerts.gs", "Seed.gs", "Files.gs"]
 code = "".join(f"\n/* ======================= {f} ======================= */\n" + (gs / f).read_text(encoding="utf-8") for f in order)
 
 out = gs / "dist" / "Church-Backend.gs"
@@ -37,7 +37,7 @@ var DEMO_USERS = [
   {{ email: 'youth@church.demo', name: 'Demo Youth Leader', title: 'Youth Ministry Chairperson', profiles: ['ministry_leader'], youth: true }},
   {{ email: 'counter@church.demo', name: 'Demo Offering Counter', title: 'Offering Counter', profiles: ['deposit_recorder'] }}
 ];
-var STORE_KEY = 'bjfc-ops-demo-v2';
+var STORE_KEY = 'bjfc-ops-demo-v3';
 {shim}
 var gas = createGas({{
   owner: DEMO_USERS[0].email,
@@ -58,7 +58,7 @@ function demoInit_() {{
     setPassword_(u.email, DEMO_PASSWORD);
     setUserFields_(u.email, {{ Name: u.name, JobTitle: u.title, Profiles: u.profiles.join(','), Role: i === 0 ? 'SUPER_ADMIN' : tierFor_(permsOfProfiles_(u.profiles)), Status: 'active' }});
   }});
-  loadDemo_({{ staff: {{ pastor: 'pastor@church.demo', treasurer: 'treasurer@church.demo', youth: 'youth@church.demo' }} }});
+  loadDemo_({{ staff: {{ pastor: 'pastor@church.demo', treasurer: 'treasurer@church.demo', youth: 'youth@church.demo', counter: 'counter@church.demo' }} }});
   var youthMin = readTable_('Ministries').filter(function (m) {{ return String(m.Name) === 'Youth Ministry'; }})[0];
   if (youthMin) setUserFields_('youth@church.demo', {{ Ministries: youthMin.MinistryID }});
   gas.props.set('DEMO_READY', '1');

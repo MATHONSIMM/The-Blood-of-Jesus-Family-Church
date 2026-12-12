@@ -83,7 +83,7 @@ function loadDemo_(opts) {
   const R = sampleRand_(20261210), pick = a => a[Math.floor(R() * a.length)], today = new Date();
   const ymdDaysAgo = n => ymd_(new Date(today.getTime() - n * 864e5));
   const dobFor = (minAge, maxAge) => { const age = minAge + Math.floor(R() * (maxAge - minAge + 1)); return ymd_(new Date(today.getFullYear() - age, Math.floor(R() * 12), 1 + Math.floor(R() * 27))); };
-  const staff = Object.assign({ pastor: '', treasurer: '', youth: '' }, opts.staff || {});
+  const staff = Object.assign({ pastor: '', treasurer: '', youth: '', counter: '' }, opts.staff || {});
   // ministries
   const M = {};
   [['Youth Ministry', 'Young people growing in faith, purpose and careers.', '#dc2626', 13, 35, staff.youth], ['Marriage Council', 'Building strong marriages and families.', '#d97706', 18, 99, ''],
@@ -174,7 +174,7 @@ function loadDemo_(opts) {
   });
   // bank slips: the Monday deposit of Sunday's offering, ministry money and payments (sample, no slip photos)
   const counters = ['Sipho Mokoena', 'Lerato Dlamini', 'Themba Nkosi'], bankTx = (t) => {
-    const id = seedRow_('banking', Object.assign({ BankAccount: 'Main account', ProofName: '', Demo: 'yes', RecordedBy: staff.treasurer || 'sample@church.demo' }, t));
+    const id = seedRow_('banking', Object.assign({ BankAccount: 'Main account', ProofName: '', Demo: 'yes', RecordedBy: (t.MinistryID ? staff.treasurer : staff.counter) || staff.treasurer || 'sample@church.demo' }, t));
     const rej = num_(t.Rejected), lines = t.Direction === 'In'
       ? [{ a: ACC_BANK, dr: t.Amount, cr: 0 }].concat(rej ? [{ a: ACC_CASH, dr: rej, cr: 0 }] : []).concat([{ a: accountFor_(BANK_IN_CATEGORY[t.Type], 'Income'), dr: 0, cr: t.Amount + rej }])
       : [{ a: accountFor_(BANK_OUT_CATEGORY[t.Type], 'Expense'), dr: t.Amount, cr: 0 }, { a: ACC_BANK, dr: 0, cr: t.Amount }];

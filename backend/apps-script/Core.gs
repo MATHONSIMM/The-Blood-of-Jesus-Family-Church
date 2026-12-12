@@ -713,7 +713,7 @@ function cleanEmail_(v) {
 /** 12 345 or 6 727.50 (no currency sign): one format for emails, alerts and messages. */
 function zar_(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100, parts = Math.abs(v).toFixed(2).split('.');
-  return (v < 0 ? '-' : '') + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (parts[1] !== '00' ? '.' + parts[1] : '');
+  return (v < 0 ? '-' : '') + 'R' + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (parts[1] !== '00' ? '.' + parts[1] : '');
 }
 
 function safe_(v, max) {
