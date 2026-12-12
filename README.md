@@ -36,7 +36,7 @@ Front-end source for the app is `frontend/ops-app.src.js` (built into `ChurchOps
 ## Tests
 ```bash
 node backend/dev/mock-server.js &          # in-memory Google services, runs the real .gs files
-node backend/dev/test-api.js               # 119 API checks: roles, scope, registration, bank slips and funds, finance rules, documents
+node backend/dev/test-api.js               # 121 API checks: roles, scope, registration, bank slips and funds, finance rules, documents
 ```
 Browser walk-throughs (Playwright) per role are run with `scripts/run_local.sh "<command>"`.
 

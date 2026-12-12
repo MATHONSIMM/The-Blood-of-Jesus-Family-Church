@@ -15,7 +15,7 @@
 - Public pages: welcome holding page, `/register`, `/privacy` (draft for church review).
 
 ## Tests (last run 12 Dec 2026)
-- API: 119 passed, 0 failed (`node backend/dev/test-api.js` against the mock server).
+- API: 121 passed, 0 failed (`node backend/dev/test-api.js` against the mock server).
 - Browser: role walk-through 77 passed; workflow click-through 15 passed (adds: counter records a deposit with slip photo and R50 rejected, youth chairperson sees only the youth fund, treasurer verifies) (registration → approval,
   family link, document upload, expense request → approve → pay, income → deposit, adjustment, drill-down, mobile).
 - Not tested: the real Google runtime (Apps Script quotas, real Drive and Gmail).

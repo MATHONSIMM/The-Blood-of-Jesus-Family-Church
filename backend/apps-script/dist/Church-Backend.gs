@@ -2059,11 +2059,27 @@ function report_(b) {
     const f = scopeFn_(user, evE), ev = readTable_('Events').filter(x => (!f || f(x)) && inRange(x.Start) && (!minFilter || x.MinistryID === minFilter));
     out.sections.push({ id: 'events', title: 'Events and programmes in period', columns: ['Status', 'Events', 'Budget'], money: [2], rows: EVENT_STATUSES.map(s => [s, ev.filter(x => x.Status === s).length, ev.filter(x => x.Status === s).reduce((t, x) => t + num_(x.Budget), 0)]) });
   }
+  if (C('finance.view') || C('ministry.finance')) {
+    const vis = visibleFunds_(user), ids = vis.ids.filter(id => !minFilter || id === minFilter);
+    if (ids.length) {
+      const tx = readTable_('BankTransactions').filter(t => t.Status !== 'Reversed' && inRange(t.Date) && ids.indexOf(String(t.MinistryID || '')) !== -1);
+      const sum = (list, dir) => Math.round(list.filter(t => t.Direction === dir).reduce((s, t) => s + num_(t.Amount), 0) * 100) / 100;
+      out.sections.push({ id: 'funds', title: 'Money per fund (bank slips)', columns: ['Fund', 'Money in', 'Money out', 'Net'], money: [1, 2, 3],
+        rows: ids.map(id => { const x = tx.filter(t => String(t.MinistryID || '') === id); return [bankFundName_(id, vis.names), sum(x, 'In'), sum(x, 'Out'), Math.round((sum(x, 'In') - sum(x, 'Out')) * 100) / 100]; }),
+        totals: ['Total', sum(tx, 'In'), sum(tx, 'Out'), Math.round((sum(tx, 'In') - sum(tx, 'Out')) * 100) / 100] });
+      out.sections.push({ id: 'slips', title: 'Bank slips: money in and out by month', columns: ['Month', 'Money in', 'Money out', 'Net'], money: [1, 2, 3],
+        rows: months.map(k => { const x = tx.filter(t => period_(t.Date) === k); return [monthLabel_(k) + ' ' + k.slice(0, 4), sum(x, 'In'), sum(x, 'Out'), Math.round((sum(x, 'In') - sum(x, 'Out')) * 100) / 100]; }) });
+      const types = {}; tx.filter(t => t.Direction === 'In').forEach(t => { types[t.Type] = (types[t.Type] || 0) + num_(t.Amount); });
+      out.sections.push({ id: 'slipTypes', title: 'Money in by type (bank slips)', columns: ['Type', 'Amount'], money: [1], rows: BANK_IN_TYPES.filter(t => types[t]).map(t => [t, Math.round(types[t] * 100) / 100]) });
+    }
+  }
   if (C('finance.view')) {
     const inc = readTable_('Income').filter(i => i.Status !== 'Reversed' && inRange(i.Date)), exp = readTable_('Expenses').filter(x => x.Status === 'Paid' && inRange(x.PaidAt)), dep = readTable_('Deposits').filter(d => inRange(d.Date));
     out.sections.push({ id: 'income', title: 'Income by category and month', columns: ['Month'].concat(INCOME_CATEGORIES).concat(['Total']), money: INCOME_CATEGORIES.map((x, i) => i + 1).concat([INCOME_CATEGORIES.length + 1]),
       rows: months.map(k => { const x = inc.filter(i => period_(i.Date) === k); const v = INCOME_CATEGORIES.map(c => x.filter(i => i.Category === c).reduce((s, i) => s + num_(i.Amount), 0)); return [monthLabel_(k) + ' ' + k.slice(0, 4)].concat(v).concat([v.reduce((s, n) => s + n, 0)]); }),
       totals: ['Total'].concat(INCOME_CATEGORIES.map(c => inc.filter(i => i.Category === c).reduce((s, i) => s + num_(i.Amount), 0))).concat([inc.reduce((s, i) => s + num_(i.Amount), 0)]) });
+    out.sections.push({ id: 'cashflow', title: 'Income and expenses by month', columns: ['Month', 'Income', 'Expenses paid', 'Surplus'], money: [1, 2, 3],
+      rows: months.map(k => { const i = inc.filter(x => period_(x.Date) === k).reduce((s, x) => s + num_(x.Amount), 0), e = exp.filter(x => period_(x.PaidAt) === k).reduce((s, x) => s + num_(x.Amount), 0); return [monthLabel_(k) + ' ' + k.slice(0, 4), i, e, Math.round((i - e) * 100) / 100]; }) });
     out.sections.push({ id: 'expenses', title: 'Expenses paid by category', columns: ['Category', 'Expenses', 'Amount'], money: [2], rows: EXPENSE_CATEGORIES.map(c => [c, exp.filter(x => x.Category === c).length, exp.filter(x => x.Category === c).reduce((s, x) => s + num_(x.Amount), 0)]).filter(r => r[1]),
       totals: ['Total', exp.length, exp.reduce((s, x) => s + num_(x.Amount), 0)] });
     const cashIn = inc.filter(i => CASH_METHODS.indexOf(i.Method) !== -1).reduce((s, i) => s + num_(i.Amount), 0), deposited = dep.reduce((s, d) => s + num_(d.Amount), 0);

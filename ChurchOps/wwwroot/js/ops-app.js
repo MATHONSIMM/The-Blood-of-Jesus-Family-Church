@@ -53,14 +53,14 @@
 
   /* ---------------- menu ---------------- */
   var NAV = [
-    { g: 'Overview', items: [['dashboard', 'Dashboard', 'grid', 'dashboard.view']] },
+    { g: 'Overview', items: [['dashboard', 'Dashboard', 'grid', 'dashboard.view'], ['reports', 'Reports', 'chart', 'reports.view']] },
     { g: 'Membership', items: [['applications', 'Registrations', 'mail', 'applications.view'], ['members', 'Members', 'users', ['members.view', 'ministry.lead']]] },
     { g: 'Ministries', items: [['ministries', 'Ministries', 'layers', ['ministries.view', 'ministry.lead']]] },
     { g: 'Events', items: [['events', 'Events & programmes', 'calendar', ['events.view', 'ministry.lead']], ['tasks', 'Tasks', 'checksquare', ['events.view', 'ministry.lead']]] },
     { g: 'Finance', items: [['banking', 'Bank slips & funds', 'image', ['finance.view', 'banking.record', 'ministry.finance']], ['expenses', 'Expenses & claims', 'receipt', ['finance.view', 'expenses.request']],
       ['income', 'Collections register', 'money', 'finance.view'], ['deposits', 'Deposit batches', 'briefcase', 'finance.view'],
       ['journal', 'Journal', 'file', 'finance.view'], ['budgets', 'Budgets', 'chart', 'finance.view'], ['accounts', 'Chart of accounts', 'layers', 'finance.view']] },
-    { g: 'Records', items: [['documents', 'Documents', 'folder', 'documents.view'], ['reports', 'Reports', 'chart', 'reports.view']] },
+    { g: 'Records', items: [['documents', 'Documents', 'folder', 'documents.view']] },
     { g: 'Administration', items: [['team', 'Users and access', 'user', 'users.view'], ['activity', 'Activity log', 'clock', 'audit.view'], ['settings', 'Settings', 'settings', 'settings.view']] },
   ];
   function drawNav() {
@@ -1000,27 +1000,133 @@
       after: function () { view.addEventListener('click', function (e) { if (e.target.closest('[data-upload]')) uploadDoc({}); }); } });
   }
   /* ---------------- reports ---------------- */
+  /* ---------------- report charts: every report table can be shown as a chart (default) or a table ---------------- */
+  // Categorical palettes checked for colour-blind separation (light and dark surfaces). Text never uses these colours.
+  var PAL_LIGHT = ['#b91c1c', '#d4a017', '#0d9488', '#7c3aed', '#ea580c', '#2563eb', '#db2777', '#65a30d'];
+  var PAL_DARK = ['#dc2626', '#c2850c', '#0d9488', '#8b5cf6', '#ea580c', '#3b82f6', '#db2777', '#65a30d'];
+  function pal() { return document.documentElement.getAttribute('data-theme') === 'dark' ? PAL_DARK : PAL_LIGHT; }
+  var IN_OUT = { funds: 1, slips: 1, cashflow: 1 };
+  var CHART_SPEC = {
+    membership: ['donut', 'hbar'], growth: ['col', 'line'], demographics: ['stack', 'col', 'hbar'], marital: ['donut', 'hbar'], ministries: ['hbar', 'stackh'],
+    education: ['hbar', 'donut'], employment: ['hbar', 'donut'], events: ['col', 'donut'], income: ['stack', 'line', 'col'], cashflow: ['line', 'col'],
+    expenses: ['hbar', 'donut'], banking: ['hbar'], budget: ['hbar', 'col'], trial: ['stackh'], funds: ['col', 'hbar'], slips: ['line', 'col'], slipTypes: ['donut', 'hbar'],
+  };
+  var CHART_NAMES = { col: 'Columns', stack: 'Stacked columns', line: 'Line', hbar: 'Bars', stackh: 'Stacked bars', donut: 'Pie' };
+  /** Which columns become series: the chosen measure(s), never the label or a "Total" column. */
+  function chartCols(s) {
+    var c = s.columns, idx = [];
+    var pick = { ministries: [2, 3], expenses: [2], events: [1], budget: [1, 2], funds: [1, 2], slips: [1, 2], cashflow: [1, 2], trial: [1, 2] }[s.id];
+    if (pick) return pick.filter(function (i) { return i < c.length; });
+    for (var i = 1; i < c.length; i++) if (c[i] !== 'Total') idx.push(i);
+    return idx;
+  }
+  function chartTypes(s) {
+    var t = CHART_SPEC[s.id]; if (t) return t;
+    return /month/i.test(s.columns[0]) ? ['line', 'col'] : ['hbar', 'donut'];
+  }
+  function niceMax(v) { if (v <= 0) return 1; var mag = Math.pow(10, Math.floor(Math.log10(v))); var steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]; for (var i = 0; i < steps.length; i++) if (steps[i] * mag >= v) return steps[i] * mag; return 10 * mag; }
+  function fmtV(v, isMoney) { return isMoney ? moneyShort(v) : String(Math.round(v * 100) / 100); }
+  function legend(series) { return series.length > 1 ? '<div class="chart-legend chart-legend--rep">' + series.map(function (sr) { return '<span><i style="background:' + sr.color + '"></i>' + esc(sr.name) + '</span>'; }).join('') + '</div>' : ''; }
+  function drawReportChart(box, s, type) {
+    var cols = chartCols(s), P = pal(), isMoney = function (j) { return !!(s.money && s.money.indexOf(j) !== -1); };
+    var rows = s.rows.filter(function (r) { return cols.some(function (j) { return Number(r[j]); }); });
+    if (!rows.length) { box.innerHTML = '<div class="empty empty--sm"><p>Nothing in this period.</p></div>'; return; }
+    var labels = rows.map(function (r) { return String(r[0]); });
+    var series = cols.map(function (j, k) {
+      var color = IN_OUT[s.id] ? (k === 0 ? P[2] : P[0]) : P[k % P.length];
+      return { name: s.columns[j], color: color, money: isMoney(j), data: rows.map(function (r) { return Number(r[j]) || 0; }) };
+    });
+    var money_ = series.some(function (x) { return x.money; });
+    if (type === 'donut') return donutChart(box, labels, series[0], P);
+    if (type === 'hbar' || type === 'stackh') return hbarChart(box, labels, series, type === 'stackh');
+    if (type === 'line') { box.innerHTML = legend(series) + '<div class="chart-box chart-box--rep"></div>'; return lineChart($('.chart-box', box), labels.map(shortLabel), series.map(function (x) { return { name: x.name, data: x.data, color: x.color }; }), money_); }
+    return colChart(box, labels, series, type === 'stack', money_);
+  }
+  function shortLabel(l) { var m = /^([A-Z][a-z]{2}) (\d{4})$/.exec(l); return m ? m[1] + ' ' + m[2].slice(2) : (l.length > 14 ? l.slice(0, 13) + '…' : l); }
+  function colChart(box, labels, series, stacked, isMoney) {
+    var W = Math.max(320, box.clientWidth || 560), H = 260, pad = { l: isMoney ? 54 : 34, r: 10, t: 14, b: 34 };
+    var tot = labels.map(function (l, i) { return stacked ? series.reduce(function (t, sr) { return t + Math.max(0, sr.data[i]); }, 0) : Math.max.apply(null, series.map(function (sr) { return sr.data[i]; })); });
+    var max = niceMax(Math.max.apply(null, tot.concat([0])) * 1.05); if (!isMoney) max = Math.max(4, Math.ceil(max / 4) * 4); var cw = (W - pad.l - pad.r) / labels.length, gap = Math.max(Math.min(8, cw * 0.2), cw - 40 * series.length - 12);
+    var y = function (v) { return pad.t + (1 - v / max) * (H - pad.t - pad.b); };
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Column chart">';
+    for (var g = 0; g <= 4; g++) { var v = max / 4 * g, yy = y(v); out += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + yy + '" y2="' + yy + '" stroke="currentColor" stroke-opacity=".09"/><text x="' + (pad.l - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="10.5" fill="currentColor" fill-opacity=".55">' + fmtV(v, isMoney) + '</text>'; }
+    var every = Math.ceil(labels.length / Math.max(1, Math.floor((W - pad.l) / 56)));
+    labels.forEach(function (l, i) {
+      var x0 = pad.l + i * cw + gap / 2, w = cw - gap, base = 0;
+      series.forEach(function (sr, k) {
+        var v = Math.max(0, sr.data[i]); if (!v) return;
+        var bx = stacked ? x0 : x0 + k * (w / series.length), bw = stacked ? w : w / series.length - (series.length > 1 ? 2 : 0);
+        var top = y(base + v), bot = y(base), h = Math.max(1, bot - top);
+        out += '<rect x="' + bx.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + Math.max(2, bw).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + (stacked && k < series.length - 1 ? 0 : 4) + '" fill="' + sr.color + '" stroke="var(--surface)" stroke-width="' + (stacked ? 1 : 0) + '"><title>' + esc(l + ' · ' + sr.name + ': ' + (sr.money ? money(v) : v)) + '</title></rect>';
+        if (stacked) base += v;
+      });
+      if (i % every === 0) out += '<text x="' + (x0 + w / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10.5" fill="currentColor" fill-opacity=".6">' + esc(shortLabel(l)) + '</text>';
+    });
+    box.innerHTML = legend(series) + '<div class="chart-svg">' + out + '</svg></div>';
+  }
+  function hbarChart(box, labels, series, stacked) {
+    var max = Math.max.apply(null, labels.map(function (l, i) { return stacked ? series.reduce(function (t, sr) { return t + Math.max(0, sr.data[i]); }, 0) : Math.max.apply(null, series.map(function (sr) { return Math.abs(sr.data[i]); })); }).concat([1]));
+    box.innerHTML = legend(series) + '<div class="rbars">' + labels.map(function (l, i) {
+      var bars = stacked
+        ? '<div class="rbar-track"><div class="rbar-stack">' + series.map(function (sr) { var v = Math.max(0, sr.data[i]); return v ? '<i style="width:' + (v / max * 100) + '%;background:' + sr.color + '" title="' + esc(sr.name + ': ' + (sr.money ? money(v) : v)) + '"></i>' : ''; }).join('') + '</div></div><b>' + (series[0].money ? moneyShort(series.reduce(function (t, sr) { return t + sr.data[i]; }, 0)) : series.reduce(function (t, sr) { return t + sr.data[i]; }, 0)) + '</b>'
+        : series.map(function (sr) { var v = sr.data[i]; return '<div class="rbar-track"><i style="width:' + (Math.abs(v) / max * 100) + '%;background:' + sr.color + '" title="' + esc(sr.name) + '"></i></div><b>' + (sr.money ? moneyShort(v) : v) + '</b>'; }).join('');
+      return '<div class="rbar-row' + (!stacked && series.length > 1 ? ' rbar-row--multi' : '') + '"><span title="' + esc(l) + '">' + esc(l) + '</span><div class="rbar-cells">' + bars + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function donutChart(box, labels, sr, P) {
+    var parts = labels.map(function (l, i) { return [l, Math.max(0, sr.data[i])]; }).filter(function (p) { return p[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (parts.length > 7) { var rest = parts.slice(6).reduce(function (t, p) { return t + p[1]; }, 0); parts = parts.slice(0, 6).concat([['Other', rest]]); }
+    var total = parts.reduce(function (t, p) { return t + p[1]; }, 0), R = 80, r = 50, cx = 100, cy = 100, a0 = -Math.PI / 2, out = '';
+    parts.forEach(function (p, i) {
+      var a1 = a0 + p[1] / total * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0, c = P[i % P.length];
+      var pt = function (rad, a) { return (cx + rad * Math.cos(a)).toFixed(2) + ' ' + (cy + rad * Math.sin(a)).toFixed(2); };
+      var d = parts.length === 1 ? 'M' + pt(R, 0) + ' A' + R + ' ' + R + ' 0 1 1 ' + pt(R, Math.PI) + ' A' + R + ' ' + R + ' 0 1 1 ' + pt(R, 0) + ' M' + pt(r, 0) + ' A' + r + ' ' + r + ' 0 1 0 ' + pt(r, Math.PI) + ' A' + r + ' ' + r + ' 0 1 0 ' + pt(r, 0) + 'Z'
+        : 'M' + pt(R, a0) + ' A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + pt(R, a1) + ' L' + pt(r, a1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 0 ' + pt(r, a0) + 'Z';
+      out += '<path d="' + d + '" fill="' + c + '" stroke="var(--surface)" stroke-width="2" fill-rule="evenodd"><title>' + esc(p[0] + ': ' + (sr.money ? money(p[1]) : p[1]) + ' (' + Math.round(p[1] / total * 100) + '%)') + '</title></path>';
+      a0 = a1;
+    });
+    box.innerHTML = '<div class="donut-wrap"><svg viewBox="0 0 200 200" class="donut" role="img" aria-label="Pie chart">' + out + '<text x="100" y="96" text-anchor="middle" font-size="18" font-weight="800" fill="currentColor">' + (sr.money ? moneyShort(total) : total) + '</text><text x="100" y="116" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity=".6">' + esc(sr.name) + '</text></svg>' +
+      '<ul class="donut-legend">' + parts.map(function (p, i) { return '<li><i style="background:' + P[i % P.length] + '"></i><span>' + esc(p[0]) + '</span><b>' + (sr.money ? moneyShort(p[1]) : p[1]) + '</b><small>' + Math.round(p[1] / total * 100) + '%</small></li>'; }).join('') + '</ul></div>';
+  }
+  function repPref(id) { try { return JSON.parse(localStorage.getItem('bjfc-rep-' + id) || '{}'); } catch (e) { return {}; } }
+  function setRepPref(id, v) { try { localStorage.setItem('bjfc-rep-' + id, JSON.stringify(Object.assign(repPref(id), v))); } catch (e) { /* storage blocked */ } }
+  function reportTable(s) {
+    var maxCol = s.money && s.money.length ? s.money[0] : 1, mx = Math.max.apply(null, s.rows.map(function (r) { return Number(r[maxCol]) || 0; }).concat([1]));
+    return '<div class="table-scroll"><table class="data-table"><thead><tr>' + s.columns.map(function (c, j) { return '<th' + (j ? ' class="num"' : '') + '>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (s.rows.length ? s.rows.map(function (r) { return '<tr>' + r.map(function (v, j) { return '<td' + (j ? ' class="num"' : '') + '>' + (j === 0 ? esc(v) + (s.money && mx ? '<span class="rbar"><i style="width:' + ((Number(r[maxCol]) || 0) / mx * 100) + '%"></i></span>' : '') : s.money && s.money.indexOf(j) !== -1 ? money(v) : esc(v)) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + s.columns.length + '" class="text-muted">Nothing in this period.</td></tr>') +
+      '</tbody>' + (s.totals ? '<tfoot><tr class="grand">' + s.totals.map(function (v, j) { return '<td' + (j ? ' class="num"' : '') + '>' + (s.money && s.money.indexOf(j) !== -1 ? money(v) : esc(v)) + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
+  }
+  function reportCard(s, i) {
+    var pref = repPref(s.id), types = chartTypes(s), type = types.indexOf(pref.type) !== -1 ? pref.type : types[0], asTable = pref.view === 'table';
+    var tot = s.totals ? '<span class="card-sub">' + esc(s.totals[0]) + ': ' + s.totals.slice(1).map(function (v, j) { return (s.columns[j + 1] ? esc(s.columns[j + 1]) + ' ' : '') + (s.money && s.money.indexOf(j + 1) !== -1 ? money(v) : esc(v)); }).slice(0, 3).join(' · ') + '</span>' : '';
+    return '<section class="card rep-card" data-rep="' + i + '"><div class="card-header rep-head"><div><h2 class="card-title">' + esc(s.title) + '</h2>' + tot + '</div><div class="rep-tools">' +
+      '<div class="seg seg--sm" role="group" aria-label="Show as"><button type="button" class="seg-btn' + (asTable ? '' : ' on') + '" data-repview="chart">Chart</button><button type="button" class="seg-btn' + (asTable ? ' on' : '') + '" data-repview="table">Table</button></div>' +
+      (types.length > 1 ? '<select class="form-control form-control--sm" data-reptype aria-label="Chart type"' + (asTable ? ' hidden' : '') + '>' + types.map(function (t) { return '<option value="' + t + '"' + (t === type ? ' selected' : '') + '>' + CHART_NAMES[t] + '</option>'; }).join('') + '</select>' : '') +
+      '<button class="btn btn--ghost btn--sm" data-csv="' + i + '" title="Download as CSV (opens in Excel)">CSV</button></div></div>' +
+      '<div class="rep-body">' + (asTable ? reportTable(s) : '<div class="rep-chart" data-chart-type="' + type + '"></div>') + '</div></section>';
+  }
   function reportsPage() {
     setTitle('Reports');
     var st = S.listState.report = S.listState.report || {};
     return api('report', { from: st.from, to: st.to, ministry: st.ministry || '' }).then(function (d) {
       st.from = d.from; st.to = d.to;
-      view.innerHTML = '<div class="page-intro"><div><h1>Reports</h1><p>Membership, ministries, events and (with finance access) income, expenses, banking, budget and the trial balance. Every report only uses records you may see. Generated ' + esc(date(d.generated)) + ' for ' + esc(date(d.from)) + ' to ' + esc(date(d.to)) + '.</p></div><div class="toolbar-right"><button class="btn btn--ghost btn--sm" data-print-rep>' + ic('file') + ' Print</button></div></div>' +
+      view.innerHTML = '<div class="page-intro"><div><h1>Reports</h1><p>Membership, ministries, events and (with finance access) income, expenses, banking, budget and the trial balance. Every report only uses records you may see. Generated ' + esc(date(d.generated)) + ' for ' + esc(date(d.from)) + ' to ' + esc(date(d.to)) + '.</p></div><div class="toolbar-right"><div class="seg seg--sm" role="group" aria-label="Show every report as"><button type="button" class="seg-btn" data-repall="chart">All as charts</button><button type="button" class="seg-btn" data-repall="table">All as tables</button></div><button class="btn btn--ghost btn--sm" data-print-rep>' + ic('file') + ' Print</button></div></div>' +
         '<section class="card report-range"><form class="toolbar" data-range><div class="toolbar-left"><label>From <input class="form-control" type="date" name="from" value="' + d.from + '"></label><label>To <input class="form-control" type="date" name="to" value="' + d.to + '"></label><button class="btn btn--primary btn--sm">Update</button></div>' +
         '<div class="toolbar-right">' + [['This month', 0], ['Last 3 months', 2], ['Last 6 months', 5], ['This year', 'y']].map(function (p) { return '<button type="button" class="btn btn--ghost btn--sm" data-preset="' + p[1] + '">' + p[0] + '</button>'; }).join('') + '</div></form>' +
         (L('ministries').length ? '<p class="mrr"><label>Ministry <select class="form-control form-control--sm" data-rmin><option value="">All I can see</option>' + L('ministries').map(function (m) { return '<option value="' + esc(m.id) + '"' + (st.ministry === m.id ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select></label></p>' : '') + '</section>' +
-        '<div class="report-grid">' + d.sections.map(function (s, i) {
-          var maxCol = s.money && s.money.length ? s.money[0] : 1, mx = Math.max.apply(null, s.rows.map(function (r) { return Number(r[maxCol]) || 0; }).concat([1]));
-          return '<section class="card"><div class="card-header"><h2 class="card-title">' + esc(s.title) + '</h2><button class="btn btn--ghost btn--sm" data-csv="' + i + '">CSV</button></div><div class="table-scroll"><table class="data-table"><thead><tr>' + s.columns.map(function (c, j) { return '<th' + (j ? ' class="num"' : '') + '>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-            (s.rows.length ? s.rows.map(function (r) { return '<tr>' + r.map(function (v, j) { return '<td' + (j ? ' class="num"' : '') + '>' + (j === 0 ? esc(v) + (s.money && mx ? '<span class="rbar"><i style="width:' + ((Number(r[maxCol]) || 0) / mx * 100) + '%"></i></span>' : '') : s.money && s.money.indexOf(j) !== -1 ? money(v) : esc(v)) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + s.columns.length + '" class="table-empty">No data in this period.</td></tr>') +
-            '</tbody>' + (s.totals ? '<tfoot><tr class="grand">' + s.totals.map(function (v, j) { return '<td' + (j ? ' class="num"' : '') + '>' + (s.money && s.money.indexOf(j) !== -1 ? money(v) : esc(v)) + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div></section>';
-        }).join('') + '</div>';
+        '<div class="report-grid">' + d.sections.map(reportCard).join('') + '</div>';
+      var drawAll = function () { $$('.rep-card', view).forEach(function (c) { var box = $('.rep-chart', c); if (box) { box.id = 'rc' + c.getAttribute('data-rep'); drawReportChart(box, d.sections[c.getAttribute('data-rep')], box.getAttribute('data-chart-type')); } }); };
+      drawAll();
+      var redraw = function (card) { var i = card.getAttribute('data-rep'); var tmp = document.createElement('div'); tmp.innerHTML = reportCard(d.sections[i], i); card.replaceWith(tmp.firstChild); drawAll(); };
+      view.addEventListener('change', function (e) { var t = e.target.closest('[data-reptype]'); if (t) { var card = t.closest('.rep-card'); setRepPref(d.sections[card.getAttribute('data-rep')].id, { type: t.value }); redraw(card); } });
       $('[data-range]').addEventListener('submit', function (e) { e.preventDefault(); st.from = e.target.from.value; st.to = e.target.to.value; rerender(); });
       var rm = $('[data-rmin]'); if (rm) rm.addEventListener('change', function () { st.ministry = rm.value; rerender(); });
       view.addEventListener('click', function (e) {
         var p = e.target.closest('[data-preset]'); if (p) { var v = p.getAttribute('data-preset'), n = new Date(); var f = v === 'y' ? new Date(n.getFullYear(), 0, 1) : new Date(n.getFullYear(), n.getMonth() - Number(v), 1); st.from = f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-01'; st.to = today(); rerender(); }
         var c = e.target.closest('[data-csv]'); if (c) { var s = d.sections[c.getAttribute('data-csv')]; download('report-' + s.id + '-' + d.from + '-to-' + d.to + '.csv', csv([s.columns].concat(s.rows).concat(s.totals ? [s.totals] : []))); }
         if (e.target.closest('[data-print-rep]')) window.print();
+        var rv = e.target.closest('[data-repview]'); if (rv) { var card = rv.closest('.rep-card'); setRepPref(d.sections[card.getAttribute('data-rep')].id, { view: rv.getAttribute('data-repview') }); redraw(card); }
+        var all = e.target.closest('[data-repall]'); if (all) { d.sections.forEach(function (sec) { setRepPref(sec.id, { view: all.getAttribute('data-repall') }); }); $$('.rep-card', view).forEach(redraw); }
       });
     });
   }

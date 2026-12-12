@@ -260,6 +260,9 @@ async function firstSignIn(email, temp, pw) {
   ok(trial && Math.round(tot[1] * 100) === Math.round(tot[2] * 100), 'trial balance: debits equal credits (' + tot[1] + ')');
   const yrep = await must('report', { token: YT, from: '2026-01-01', to: '2026-12-31' });
   ok(!yrep.sections.some(s => ['income', 'expenses', 'banking', 'trial', 'budget'].indexOf(s.id) !== -1), 'youth report has no finance sections');
+  ok(['funds', 'slips', 'slipTypes', 'cashflow'].every(id => rep.sections.some(x => x.id === id)), 'treasurer report has fund, monthly slip and cash-flow sections');
+  const yf2 = yrep.sections.find(x => x.id === 'funds');
+  ok(yf2 && yf2.rows.length === 1 && /Youth/.test(yf2.rows[0][0]), 'youth report shows only the Youth fund');
   const prep = await must('report', { token: PT, from: '2026-01-01', to: '2026-12-31' });
   ok(prep.sections.some(s => s.id === 'membership'), 'pastor report includes membership');
 
