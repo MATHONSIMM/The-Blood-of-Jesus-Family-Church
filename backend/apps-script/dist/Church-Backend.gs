@@ -1,4 +1,4 @@
-/* The Blood of Jesus Family Church: Church Operations Centre backend (by M-Tech Business Solutions), built 2026-12-12 from Vendor.gs, Security.gs, Core.gs, Church.gs, Banking.gs, Alerts.gs, Seed.gs, Files.gs.
+/* The Blood of Jesus Family Church: Church Operations Centre backend (by M-Tech Business Solutions), built 2026-12-13 from Vendor.gs, Security.gs, Core.gs, Church.gs, Banking.gs, Alerts.gs, Seed.gs, Files.gs.
    Paste this whole file into Code.gs in the Apps Script editor (replace everything), save, run setup and setupFolders,
    then Deploy > Manage deployments > Edit > New version. Steps: backend/SETUP.md. */
 

@@ -1462,7 +1462,7 @@
     if (A.demo) {
       var ban = document.createElement('div'); ban.className = 'showcase-bar';
       ban.innerHTML = '<span class="showcase-tag">Demo</span><span class="showcase-text"><b>Church Operations Centre</b> · Every member, amount and event here is invented sample data for demonstrations. Signed in as <b>' + esc(S.me.jobTitle || S.me.name) + '</b>.</span>' +
-        '<span class="showcase-acts"><a class="btn btn--sm btn--white" href="' + BASE + '/portal/login/">Try another role</a></span>';
+        '<span class="showcase-acts"><a class="btn btn--sm btn--white" href="' + BASE + '/portal/login/?logout=1">Try another role</a></span>';
       var content = $('.app-content'); content.insertBefore(ban, content.firstChild);
       var old = $('.demo-banner'); if (old) old.remove();
     }
